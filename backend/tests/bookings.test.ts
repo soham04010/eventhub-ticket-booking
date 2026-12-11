@@ -128,7 +128,11 @@ describe('Bookings & Seat Management API', () => {
         .send({ tickets: 11 });
 
       expect(res.status).toBe(400);
-      expect(res.body.error).toMatch(/seat/i);
+      expect(res.body.error).toMatchObject({
+        code: 'INSUFFICIENT_SEATS',
+        message: expect.stringMatching(/seat/i),
+        details: expect.objectContaining({ requested: 11, available: 10 }),
+      });
 
       const eventRes = await request(ctx.app)
         .get(`/api/events/${upcomingEventId}`)
@@ -143,7 +147,11 @@ describe('Bookings & Seat Management API', () => {
         .send({ tickets: 2 });
 
       expect(res.status).toBe(400);
-      expect(res.body.error).toMatch(/past|started/i);
+      expect(res.body.error).toMatchObject({
+        code: 'EVENT_ALREADY_STARTED',
+        message: expect.stringMatching(/past|started/i),
+        details: expect.objectContaining({ eventId: pastEventId }),
+      });
 
       const eventRes = await request(ctx.app)
         .get(`/api/events/${pastEventId}`)
@@ -244,7 +252,11 @@ describe('Bookings & Seat Management API', () => {
         .post(`/api/bookings/${bookingId}/cancel`)
         .set('Authorization', `Bearer ${userToken}`);
       expect(secondCancel.status).toBe(400);
-      expect(secondCancel.body.error).toMatch(/already cancelled/i);
+      expect(secondCancel.body.error).toMatchObject({
+        code: 'BOOKING_ALREADY_CANCELLED',
+        message: expect.stringMatching(/already cancelled/i),
+        details: expect.objectContaining({ bookingId }),
+      });
     });
 
     it('prevents another user (even admin) from cancelling someone else booking (403)', async () => {
@@ -258,6 +270,7 @@ describe('Bookings & Seat Management API', () => {
         .post(`/api/bookings/${bookingId}/cancel`)
         .set('Authorization', `Bearer ${otherUserToken}`);
       expect(otherCancel.status).toBe(403);
+      expect(otherCancel.body.error.code).toBe('BOOKING_FORBIDDEN');
 
       const adminCancel = await request(ctx.app)
         .post(`/api/bookings/${bookingId}/cancel`)
@@ -282,7 +295,10 @@ describe('Bookings & Seat Management API', () => {
         .post(`/api/bookings/${bookingId}/cancel`)
         .set('Authorization', `Bearer ${userToken}`);
       expect(cancelRes.status).toBe(400);
-      expect(cancelRes.body.error).toMatch(/started|passed/i);
+      expect(cancelRes.body.error).toMatchObject({
+        code: 'EVENT_ALREADY_STARTED',
+        message: expect.stringMatching(/started|passed/i),
+      });
     });
   });
 
@@ -319,7 +335,8 @@ describe('Bookings & Seat Management API', () => {
         expect(succeeded).toHaveLength(5);
         expect(rejected).toHaveLength(25);
         for (const r of rejected) {
-          expect(r.body.error).toMatch(/seat/i);
+          expect(r.body.error.code).toBe('INSUFFICIENT_SEATS');
+          expect(r.body.error.message).toMatch(/seat/i);
         }
 
         const eventRes = await request(server)
@@ -354,7 +371,8 @@ describe('Bookings & Seat Management API', () => {
         expect(succeeded).toHaveLength(1);
         expect(rejected).toHaveLength(9);
         for (const r of rejected) {
-          expect(r.body.error).toMatch(/already cancelled/i);
+          expect(r.body.error.code).toBe('BOOKING_ALREADY_CANCELLED');
+          expect(r.body.error.message).toMatch(/already cancelled/i);
         }
 
         const eventRes = await request(server)

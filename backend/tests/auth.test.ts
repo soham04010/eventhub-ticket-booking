@@ -47,7 +47,11 @@ describe('Auth API (/api/auth)', () => {
       });
 
       expect(res.status).toBe(409);
-      expect(res.body.error).toMatch(/already/i);
+      expect(res.body.error).toMatchObject({
+        code: 'EMAIL_TAKEN',
+        message: expect.stringMatching(/already/i),
+        details: expect.any(Object),
+      });
     });
 
     it('rejects invalid input (missing fields, bad email, short password)', async () => {
@@ -56,6 +60,7 @@ describe('Auth API (/api/auth)', () => {
         password: 'Password123!',
       });
       expect(missingName.status).toBe(400);
+      expect(missingName.body.error.code).toBe('VALIDATION_ERROR');
 
       const badEmail = await request(ctx.app).post('/api/auth/register').send({
         name: 'Bob',
@@ -115,12 +120,18 @@ describe('Auth API (/api/auth)', () => {
         password: 'WrongPassword',
       });
       expect(wrongPass.status).toBe(401);
+      expect(wrongPass.body.error).toMatchObject({
+        code: 'INVALID_CREDENTIALS',
+        message: expect.any(String),
+        details: null,
+      });
 
       const unknownEmail = await request(ctx.app).post('/api/auth/login').send({
         email: 'unknown@example.com',
         password: 'Password123!',
       });
       expect(unknownEmail.status).toBe(401);
+      expect(unknownEmail.body.error.code).toBe('INVALID_CREDENTIALS');
     });
 
     it('rejects missing credentials with 400', async () => {
@@ -128,6 +139,7 @@ describe('Auth API (/api/auth)', () => {
         email: 'bob@example.com',
       });
       expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
     });
   });
 
@@ -135,11 +147,13 @@ describe('Auth API (/api/auth)', () => {
     it('returns 401 when token is missing or invalid', async () => {
       const noHeader = await request(ctx.app).get('/api/auth/me');
       expect(noHeader.status).toBe(401);
+      expect(noHeader.body.error.code).toBe('UNAUTHORIZED');
 
       const badToken = await request(ctx.app)
         .get('/api/auth/me')
         .set('Authorization', 'Bearer invalid.jwt.token');
       expect(badToken.status).toBe(401);
+      expect(badToken.body.error.code).toBe('UNAUTHORIZED');
     });
 
     it('returns the authenticated user profile when JWT is valid', async () => {

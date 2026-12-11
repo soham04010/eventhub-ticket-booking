@@ -48,6 +48,7 @@ describe('Events API (/api/events)', () => {
           seatsAvailable: 100,
         });
       expect(postRes.status).toBe(403);
+      expect(postRes.body.error.code).toBe('ADMIN_REQUIRED');
 
       const putRes = await request(ctx.app)
         .put('/api/events/some-id')
@@ -120,7 +121,11 @@ describe('Events API (/api/events)', () => {
         });
 
       expect(duplicate.status).toBe(409);
-      expect(duplicate.body.error).toMatch(/event code/i);
+      expect(duplicate.body.error).toMatchObject({
+        code: 'EVENT_CODE_TAKEN',
+        message: expect.stringMatching(/event code/i),
+        details: expect.objectContaining({ eventCode: 'conf-01' }),
+      });
     });
 
     it('rejects invalid price, negative/fractional seats, or missing fields with 400', async () => {
@@ -346,7 +351,11 @@ describe('Events API (/api/events)', () => {
         });
 
       expect(res.status).toBe(409);
-      expect(res.body.error).toMatch(/event code/i);
+      expect(res.body.error).toMatchObject({
+        code: 'EVENT_CODE_TAKEN',
+        message: expect.stringMatching(/event code/i),
+        details: expect.objectContaining({ eventCode: 'UPD-02' }),
+      });
     });
 
     it('returns 404 when updating or deleting a non-existent event', async () => {
@@ -355,6 +364,7 @@ describe('Events API (/api/events)', () => {
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ name: 'Ghost' });
       expect(upd.status).toBe(404);
+      expect(upd.body.error.code).toBe('EVENT_NOT_FOUND');
 
       const del = await request(ctx.app)
         .delete('/api/events/non-existent')
