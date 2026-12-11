@@ -581,22 +581,22 @@ export function AdminPanel({
               >
                 <thead className="hidden border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] lg:table-header-group">
                   <tr>
-                    <th scope="col" className="px-4 py-3">
+                    <th scope="col" className="px-3 py-3">
                       Event
                     </th>
-                    <th scope="col" className="px-4 py-3">
+                    <th scope="col" className="px-3 py-3">
                       Date &amp; Venue
                     </th>
-                    <th scope="col" className="px-4 py-3">
+                    <th scope="col" className="px-3 py-3">
                       Price
                     </th>
-                    <th scope="col" className="px-4 py-3">
+                    <th scope="col" className="px-3 py-3">
                       Seats
                     </th>
-                    <th scope="col" className="px-4 py-3">
+                    <th scope="col" className="px-3 py-3">
                       Status
                     </th>
-                    <th scope="col" className="px-4 py-3 text-right">
+                    <th scope="col" className="px-3 py-3 text-right">
                       Actions
                     </th>
                   </tr>
@@ -651,8 +651,8 @@ export function AdminPanel({
                           key={event.id}
                           className="block space-y-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-4 lg:table-row lg:space-y-0 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:transition lg:hover:bg-[var(--surface-subtle)]/50"
                         >
-                          <td className="block lg:table-cell lg:px-4 lg:py-3.5 lg:align-middle">
-                            <div className="flex flex-wrap items-center gap-1.5">
+                          <td className="block lg:table-cell lg:px-3 lg:py-3.5 lg:align-middle">
+                            <div className="flex items-center gap-1.5 whitespace-nowrap">
                               <span className="font-mono text-xs font-semibold text-[var(--color-brand-700)] dark:text-blue-300">
                                 {event.eventCode}
                               </span>
@@ -667,25 +667,25 @@ export function AdminPanel({
                             </p>
                           </td>
 
-                          <td className="block text-xs text-[var(--text-secondary)] lg:table-cell lg:px-4 lg:py-3.5 lg:align-middle">
+                          <td className="block text-xs text-[var(--text-secondary)] lg:table-cell lg:px-3 lg:py-3.5 lg:align-middle">
                             <p className="font-medium text-[var(--text-primary)]">
                               {event.venue}
                             </p>
                             <p className="mt-0.5 whitespace-nowrap">{formatDateTime(event.dateTime)}</p>
                           </td>
 
-                          <td className="inline-block pr-4 font-display font-bold tabular-nums text-[var(--text-primary)] lg:table-cell lg:px-4 lg:py-3.5 lg:align-middle">
+                          <td className="inline-block pr-4 font-display font-bold tabular-nums text-[var(--text-primary)] lg:table-cell lg:px-3 lg:py-3.5 lg:align-middle">
                             {formatCurrency(event.ticketPrice)}
                           </td>
 
-                          <td className="inline-block font-display font-bold tabular-nums text-[var(--text-primary)] lg:table-cell lg:px-4 lg:py-3.5 lg:align-middle">
+                          <td className="inline-block font-display font-bold tabular-nums text-[var(--text-primary)] lg:table-cell lg:px-3 lg:py-3.5 lg:align-middle">
                             <span className="text-xs font-normal text-[var(--text-secondary)] lg:hidden">
                               Seats:{' '}
                             </span>
                             {event.seatsAvailable}
                           </td>
 
-                          <td className="block lg:table-cell lg:px-4 lg:py-3.5 lg:align-middle">
+                          <td className="block lg:table-cell lg:px-3 lg:py-3.5 lg:align-middle">
                             <span
                               className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${statusBadge.className}`}
                             >
@@ -693,7 +693,7 @@ export function AdminPanel({
                             </span>
                           </td>
 
-                          <td className="block border-t border-[var(--border-subtle)] pt-3 lg:table-cell lg:border-t-0 lg:px-4 lg:py-3.5 lg:pt-3.5 lg:align-middle">
+                          <td className="block border-t border-[var(--border-subtle)] pt-3 lg:table-cell lg:border-t-0 lg:px-3 lg:py-3.5 lg:pt-3.5 lg:align-middle">
                             <div className="flex flex-wrap items-center justify-between gap-2 lg:justify-end">
                               <div className="flex flex-wrap items-center gap-2">
                                 <button
