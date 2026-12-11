@@ -2,51 +2,198 @@
 
 [![CI](https://github.com/OWNER/REPO/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/REPO/actions/workflows/ci.yml)
 
-A full-stack Event Ticket Booking System built using **Test-Driven Development (TDD)** with a strict **Red-Green-Refactor** workflow. The application provides JWT-authenticated event discovery, multi-criteria event search with pagination and sorting, atomic SQLite ticket booking with concurrency protection, owner-only booking cancellation, an Admin Console for managing events and seat inventory, and auto-generated OpenAPI 3 documentation.
+**EventPulse** is a full-stack Event Ticket Booking System engineered with **Test-Driven Development (TDD)**, clean layered architecture (`routes -> controllers -> services -> ports -> repositories`), and persistent **SQLite** ACID transactions. Users can browse upcoming events, filter across multiple criteria with pagination and sorting, book tickets atomically without overselling, and cancel bookings prior to event start; administrators manage event inventory and seat capacity through protected endpoints and a role-gated Admin Console.
 
 *(Replace `OWNER/REPO` in the CI badge URL above with your GitHub `<username>/<repo>` when publishing.)*
 
 ---
 
-## Tech Stack
+## Feature List
 
-### Backend
-- **Runtime & Framework**: Node.js, TypeScript, Express
-- **Database**: Persistent file-backed SQLite (`better-sqlite3`, WAL mode, `busy_timeout = 5000`, foreign keys enforced, versioned `schema_migrations`)
-- **Authentication & Security**: JWT (`jsonwebtoken`), `bcryptjs`, `helmet`, strict `CORS_ORIGIN` allowlist, `express-rate-limit` on `/api/auth`, clock-driven login brute-force lockout
-- **API Spec & Docs**: OpenAPI 3.0.3 generated from live Express router introspection + Swagger UI at `/api/docs`
-- **Testing & Quality**: Vitest, Supertest, `@vitest/coverage-v8`, ESLint
-
-### Frontend
-- **Framework**: React 19, TypeScript, Vite
-- **Styling & Accessibility**: Tailwind CSS v4, Lucide React, keyboard focus trapping, semantic landmarks, `prefers-reduced-motion`, WCAG AA contrast
-- **Testing & E2E**: Vitest, React Testing Library, `axe-core`, `@vitest/coverage-v8`, Playwright
-
----
-
-## Architecture & Business Rules
-
-- `src/routes/` — Express route definitions and auth/admin middleware binding
-- `src/controllers/` — HTTP request/response handling
-- `src/services/` — Input validation, UTC ISO-8601 datetime normalization, injectable `Clock`, brute-force lockout, and business orchestration
-- `src/repositories/` — SQLite queries and `BEGIN IMMEDIATE` atomic transactions with conditional `UPDATE` predicates
-- `src/db/migrations.ts` — Idempotent schema migrations (`CHECK` constraints, case-insensitive normalized `event_code` unique index, search indexes)
-- `src/openapi/` — Live router introspection and OpenAPI 3.0.3 spec generation
-
-### Enforced Business Rules
-1. **Unique Event Code**: Enforced case-insensitively and ignoring surrounding whitespace in both service validation and SQLite (`idx_events_event_code_normalized`), returning `409 EVENT_CODE_TAKEN`.
-2. **Ticket Count Validation**: Ticket quantities must be whole numbers `>= 1` and cannot exceed `seatsAvailable`. Invalid requests return `400 VALIDATION_ERROR` or `400 INSUFFICIENT_SEATS` without changing seat inventory.
-3. **No Past Events**: All datetimes normalize to UTC ISO-8601; events whose start time has arrived (`dateTime <= now`) cannot be booked or cancelled (`400 EVENT_ALREADY_STARTED`).
-4. **Immutable Booking Pricing**: Bookings record `userId`, `eventId`, `tickets`, `totalPrice` locked at booking time, `bookedAt`, and `status` (`confirmed` or `cancelled`).
-5. **Owner-Only Cancellation Before Start**: Only the booking owner can cancel (`403 BOOKING_FORBIDDEN`), only before the event starts (`400 EVENT_ALREADY_STARTED`), and never twice (`400 BOOKING_ALREADY_CANCELLED`). Parallel cancels serialize in `BEGIN IMMEDIATE` using `WHERE status = 'confirmed'` so seats are restored at most once.
+- **Authentication & Role-Based Access Control**:
+  - Registration (`POST /api/auth/register`), login (`POST /api/auth/login`), and profile lookup (`GET /api/auth/me`) using JWT Bearer tokens and bcrypt password hashing.
+  - Public registration strictly assigns `USER` role (ignoring forged `role` fields); event creation, updates, deletion, and seat additions enforce `ADMIN` authorization.
+- **Event Discovery, Search, Pagination & Sorting**:
+  - Paginated upcoming event feed (`GET /api/events`) and multi-criteria filtering (`GET /api/events/search`) by `name`, `venue`, `category`, `startDate`/`endDate` (including `YYYY-MM-DD` UTC day bounds), `minPrice`/`maxPrice`, `sortBy`, `sortOrder`, `page`, `limit`, and `total` / `totalPages`.
+  - Canonical UTC ISO-8601 datetime validation and normalization (rejecting invalid calendar dates like Feb 30).
+- **Concurrency-Safe Ticket Booking & Cancellation**:
+  - Atomic `BEGIN IMMEDIATE` SQLite transactions (`BookingRepository`) with conditional `UPDATE ... WHERE seats_available >= ?` and `changes` row verification to prevent overselling under concurrent requests.
+  - Historical `totalPrice` locked at booking time (`ticketPrice * tickets`).
+  - Owner-only cancellation (`POST /api/bookings/:id/cancel`) gated before event start (`dateTime > now`), guarded against double cancellation (`WHERE status = 'confirmed'`), restoring seats atomically.
+- **Defense-in-Depth & API Documentation**:
+  - Database-level SQLite `CHECK` constraints, foreign keys, `LOWER(TRIM(event_code))` unique index, and indexed search columns managed via idempotent `schema_migrations`.
+  - `helmet` security headers, strict `CORS_ORIGIN` allowlist, `/api/auth` rate limiting, and clock-driven login brute-force lockout (`LoginThrottle`).
+  - Standardized `{ error: { code, message, details } }` error envelope and live OpenAPI 3.0.3 Swagger UI served at `/api/docs`.
+- **Accessible React + Tailwind SPA**:
+  - Responsive layouts (`360px`, `768px`, `1280px`), ticket stepper bounded by `[1, seatsAvailable]` with live total price, disabled button tooltips explaining *Sold out* / *Event has started*, skeleton loading states, optimistic cancellation with API-failure rollback, accessible confirmation dialogs, focus-trapped modals, `prefers-reduced-motion`, and zero `axe-core` violations in component tests.
 
 ---
 
-## API Documentation & Error Envelope
+## Architecture Diagram
 
-Interactive Swagger UI is served at **`GET /api/docs`** and the live OpenAPI 3.0.3 JSON spec at **`GET /api/docs.json`**.
+The backend follows Dependency Inversion (`ports/index.ts`) wired through a single composition root (`container.ts`), while `app.ts` handles HTTP middleware, rate limiting, Swagger UI, and Express router mounting:
 
-All API errors return a consistent envelope:
+```mermaid
+flowchart LR
+  SPA["React 19 + Tailwind CSS SPA (Vite :5173)"] -->|"/api proxy (VITE_API_URL)"| App["Express App (app.ts): Helmet, CORS, JSON, Rate Limit"]
+
+  App --> Docs["OpenAPI 3.0.3 & Swagger UI (/api/docs, /api/docs.json)"]
+  App --> Routes["Routers (auth, events, bookings) + JWT/Admin Middleware"]
+  Container["DI Container (container.ts)"] -.->|"wires"| Routes
+
+  Routes --> Controllers["Thin Controllers + controllerUtils.ts"]
+  Controllers --> Validation["Shared Validation (validation/schemas.ts)"]
+  Controllers --> Services["Domain Services (Auth, Event, Booking) + Clock"]
+
+  Services --> Ports["Ports / Interfaces (ports/index.ts): Repos, Hasher, Token, Throttle"]
+  Ports --> Security["Security Providers (Bcrypt, JWT, LoginThrottle)"]
+  Ports --> Repos["SQLite Repositories (User, Event, Booking BEGIN IMMEDIATE)"]
+
+  Repos --> DB[("Persistent SQLite DB (WAL + migrations.ts)")]
+```
+
+---
+
+## Entity-Relationship Diagram
+
+Schema defined in [`backend/src/db/migrations.ts`](backend/src/db/migrations.ts) (`001_initial_schema` & `002_search_indexes_and_event_code_normalization`):
+
+```mermaid
+erDiagram
+  USERS {
+    TEXT id PK
+    TEXT name "NOT NULL"
+    TEXT email UK "NOT NULL, COLLATE NOCASE"
+    TEXT password_hash "NOT NULL"
+    TEXT role "USER | ADMIN (CHECK)"
+    TEXT created_at "UTC ISO-8601"
+  }
+
+  EVENTS {
+    TEXT id PK
+    TEXT event_code UK "UNIQUE COLLATE NOCASE + LOWER(TRIM(event_code))"
+    TEXT name "NOT NULL (indexed)"
+    TEXT venue "NOT NULL (indexed)"
+    TEXT category "NOT NULL (indexed)"
+    TEXT date_time "UTC ISO-8601 (indexed)"
+    REAL ticket_price "CHECK >= 0 (indexed)"
+    INTEGER seats_available "CHECK >= 0"
+    TEXT description "nullable"
+    TEXT created_at "UTC ISO-8601"
+    TEXT updated_at "UTC ISO-8601"
+  }
+
+  BOOKINGS {
+    TEXT id PK
+    TEXT user_id FK "REFERENCES users(id) ON DELETE CASCADE"
+    TEXT event_id FK "REFERENCES events(id) ON DELETE CASCADE"
+    INTEGER tickets "CHECK >= 1"
+    REAL total_price "CHECK >= 0"
+    TEXT booked_at "UTC ISO-8601"
+    TEXT status "confirmed | cancelled (CHECK)"
+  }
+
+  SCHEMA_MIGRATIONS {
+    TEXT id PK
+    TEXT applied_at "UTC ISO-8601"
+  }
+
+  USERS ||--o{ BOOKINGS : "places"
+  EVENTS ||--o{ BOOKINGS : "allocates seats for"
+```
+
+---
+
+## Business Rules Mapped to Proving Tests
+
+| Business Rule / Requirement | Enforcement Layer(s) | Test File | Exact Test Case(s) Proving Rule |
+| :--- | :--- | :--- | :--- |
+| **User Registration, Login & Role Safety** | `AuthService`, `UserRepository`, `BcryptPasswordHasher`, `JwtTokenService`, `authenticate` | [`backend/tests/auth.test.ts`](backend/tests/auth.test.ts) | `registers a new user and returns a JWT token without password`; `rejects duplicate email registration (case-insensitive)`; `always assigns USER role even if role is supplied in payload`; `returns 404 USER_NOT_FOUND if the token user no longer exists in the database` |
+| **Admin-Only Event Mutations & Auth Guards** | `authenticate`, `requireAdmin` on `POST/PUT/DELETE /api/events` & `POST /api/events/:id/add-seats` | [`backend/tests/events.test.ts`](backend/tests/events.test.ts), [`backend/tests/bookings.test.ts`](backend/tests/bookings.test.ts), [`e2e/booking-flow.spec.ts`](e2e/booking-flow.spec.ts) | `rejects unauthenticated requests to all event endpoints with 401`; `rejects non-admin users on POST, PUT, DELETE event routes with 403`; `allows admin to add seats and rejects non-admin users with 403`; `full lifecycle...` |
+| **Unique Event Code (Case/Whitespace-Normalized)** | `EventService` (`409 EVENT_CODE_TAKEN`) + SQLite `idx_events_event_code_normalized` | [`backend/tests/events.test.ts`](backend/tests/events.test.ts), [`backend/tests/database.test.ts`](backend/tests/database.test.ts) | `rejects duplicate eventCode (case-insensitive) with 409`; `rejects updating an eventCode to one belonging to another event with 409`; `enforces UNIQUE(event_code) case-insensitively and ignoring surrounding whitespace in SQLite` |
+| **Ticket Count Validation & Non-Negative Seats** | `validation/schemas.ts`, `BookingRepository`, SQLite `CHECK(seats_available >= 0)` | [`backend/tests/bookings.test.ts`](backend/tests/bookings.test.ts), [`backend/tests/database.test.ts`](backend/tests/database.test.ts) | `rejects invalid ticket counts (0, negative, float, non-numeric) without altering seatsAvailable`; `rejects booking more tickets than seatsAvailable without changing seatsAvailable`; `enforces CHECK(seats_available >= 0) directly in SQLite even when service code is bypassed` |
+| **No Overselling Under Concurrency** | `BEGIN IMMEDIATE` transaction + `UPDATE ... WHERE seats_available >= ?` + `changes` check | [`backend/tests/bookings.test.ts`](backend/tests/bookings.test.ts) | `never oversells when 30 concurrent booking requests target an event with 5 seats` |
+| **No Past Events & Deterministic UTC Boundaries** | UTC normalization (`validation/schemas.ts`) + injectable `Clock` (`<= nowMs`) | [`backend/tests/bookings.test.ts`](backend/tests/bookings.test.ts), [`backend/tests/timeBoundaries.test.ts`](backend/tests/timeBoundaries.test.ts) | `rejects booking an event whose dateTime has already passed`; `normalizes offset and naive ISO datetimes to canonical UTC ISO-8601 strings`; `rejects impossible calendar dates such as Feb 30`; `handles one second before, exact start second (now == start), and one second after deterministically` |
+| **Immutable Booking Record & Historical Pricing** | `BookingRepository.createBookingAtomic` persists snapshot `total_price = ticket_price * tickets` | [`backend/tests/bookings.test.ts`](backend/tests/bookings.test.ts), [`backend/tests/database.test.ts`](backend/tests/database.test.ts) | `books tickets, calculates totalPrice, stores confirmed booking, and decrements seatsAvailable`; `preserves historical booking totalPrice even if event ticketPrice changes later`; `enforces CHECK on booking status and ticket count directly in SQLite` |
+| **Owner-Only Pre-Start Cancel & No Double-Cancel** | `BookingRepository.cancelBookingAtomic` (`user_id`, `dateTime > now`, `WHERE status = 'confirmed'`) | [`backend/tests/bookings.test.ts`](backend/tests/bookings.test.ts) | `cancels a booking for its owner, returns seats, and blocks cancelling twice`; `prevents another user (even admin) from cancelling someone else booking (403)`; `prevents cancelling a booking after the event has already started`; `restores seats only once under parallel double-cancel requests` |
+| **Upcoming Listing, Search, Pagination & Sorting** | `EventService` + `EventRepository` parameterized queries & indexes | [`backend/tests/events.test.ts`](backend/tests/events.test.ts) | `returns only upcoming events sorted chronologically by dateTime`; `supports pagination, sorting, and total count on GET /api/events`; `filters by name, venue, and category`; `filters by price range and date range`; `paginates and sorts search results with filtered total count`; `supports date-only YYYY-MM-DD search bounds covering the full UTC day` |
+| **Error Envelope, Rate Limit, Lockout & OpenAPI** | `errorHandler`, `helmet`, `cors`, `express-rate-limit`, `LoginThrottle`, `spec.ts` + `routeIntrospector.ts` | [`backend/tests/security.test.ts`](backend/tests/security.test.ts), [`backend/tests/openapi.test.ts`](backend/tests/openapi.test.ts), [`frontend/tests/apiClient.test.ts`](frontend/tests/apiClient.test.ts) | `sets Helmet security headers and strips X-Powered-By`; `allows configured CORS origins and blocks unauthorized origins`; `returns 429 RATE_LIMIT_EXCEEDED after exceeding auth request threshold`; `locks account after repeated failed logins and unlocks after lockout duration via injectable clock`; `fails drift detection if a route exists in the Express router but not in the OpenAPI spec`; `maps INSUFFICIENT_SEATS... cleanly` |
+| **Frontend Workflows, Stepper, Accessibility & E2E** | React SPA components, `useFocusTrap`, `ConfirmDialog`, optimistic rollback | [`frontend/tests/*.test.tsx`](frontend/tests/), [`e2e/booking-flow.spec.ts`](e2e/booking-flow.spec.ts) | `displays events, disables Book button with explicit tooltip reasons, and passes axe audit`; `renders ticket stepper with min/max bounds, traps focus in modal, and submits chosen count`; `requires confirm dialog before cancelling upcoming confirmed booking and passes axe audit`; `renders semantic landmarks, aria-current nav, and rolls back optimistic cancel on API failure`; Playwright `full lifecycle...` |
+
+---
+
+## Setup for Backend & Frontend
+
+### Prerequisites
+- **Node.js** v20+ (verified on v24.11.1; CI runs Node 22)
+- **npm** v10+
+
+### 1. Install Dependencies
+```bash
+npm run install:all
+```
+
+### 2. Configure Environment Files (`.env.example`)
+
+Copy the provided templates for both backend and frontend:
+
+```bash
+# Windows PowerShell
+Copy-Item backend\.env.example backend\.env
+Copy-Item frontend\.env.example frontend\.env
+
+# macOS / Linux
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
+```
+
+- **[`backend/.env.example`](backend/.env.example)**:
+  ```env
+  PORT=4000
+  JWT_SECRET=replace-with-a-strong-random-secret
+  DATABASE_PATH=./data/event_booking.db
+  CORS_ORIGIN=http://localhost:5173
+  AUTH_RATE_LIMIT_WINDOW_MS=900000
+  AUTH_RATE_LIMIT_MAX=100
+  MAX_LOGIN_ATTEMPTS=5
+  LOGIN_LOCKOUT_MS=900000
+  ```
+- **[`frontend/.env.example`](frontend/.env.example)**:
+  ```env
+  # Optional URL of the EventPulse Express backend proxied by Vite on /api
+  VITE_API_URL=http://localhost:4000
+  ```
+
+### 3. Seed & Run Locally
+```bash
+npm run seed          # Optional: seeds initial admin/user accounts & upcoming events when DB is empty
+npm run dev:backend   # Terminal 1 -> Express API on http://localhost:4000
+npm run dev:frontend  # Terminal 2 -> React + Vite SPA on http://localhost:5173
+```
+
+---
+
+## API Reference & Error Envelope
+
+When the backend is running locally, interactive API documentation is generated directly from live Express routes and served at:
+
+- **Swagger UI**: [http://localhost:4000/api/docs](http://localhost:4000/api/docs)
+- **OpenAPI 3.0.3 JSON Spec**: [http://localhost:4000/api/docs.json](http://localhost:4000/api/docs.json)
+
+### Endpoints Summary
+| Area | Method & Path | Access | Notes |
+| :--- | :--- | :--- | :--- |
+| Health | `GET /api/health` | Public | Returns `{ "status": "ok" }` |
+| Docs | `GET /api/docs`, `GET /api/docs.json` | Public | Swagger UI & live OpenAPI 3.0.3 spec |
+| Auth | `POST /api/auth/register`, `POST /api/auth/login` | Public (rate-limited) | Login protected by `LoginThrottle` lockout |
+| Auth | `GET /api/auth/me` | Authenticated | Returns current user profile |
+| Events | `GET /api/events`, `GET /api/events/search`, `GET /api/events/:id` | Authenticated | Supports `page`, `limit`, `sortBy`, `sortOrder` + multi-criteria filters |
+| Events | `POST /api/events`, `PUT /api/events/:id`, `DELETE /api/events/:id` | Admin | Enforces normalized unique `eventCode` |
+| Bookings | `POST /api/events/:id/book` | Authenticated | Atomic reservation with conditional seat decrement |
+| Bookings | `POST /api/events/:id/add-seats` | Admin | Atomic seat inventory increment |
+| Bookings | `GET /api/bookings/me`, `POST /api/bookings/:id/cancel` | Authenticated (Owner) | Pre-start owner-only cancellation |
+
+All error responses follow a uniform machine-readable envelope:
 ```json
 {
   "error": {
@@ -59,61 +206,9 @@ All API errors return a consistent envelope:
 
 ---
 
-## Getting Started (Local Setup)
-
-### Prerequisites
-- **Node.js** v20+ (verified on v24.11.1)
-- **npm** v10+
-
-### 1. Install Dependencies
-```bash
-npm run install:all
-```
-
-### 2. Configure Environment (Optional)
-Copy `backend/.env.example` to `backend/.env`:
-```env
-PORT=4000
-JWT_SECRET=replace-with-a-strong-random-secret
-DATABASE_PATH=./data/event_booking.db
-CORS_ORIGIN=http://localhost:5173
-AUTH_RATE_LIMIT_WINDOW_MS=900000
-AUTH_RATE_LIMIT_MAX=100
-MAX_LOGIN_ATTEMPTS=5
-LOGIN_LOCKOUT_MS=900000
-```
-
-### 3. Seed & Run Backend + Frontend
-```bash
-npm run seed          # Optional: seeds sample admin/user & upcoming events
-npm run dev:backend   # Terminal 1 -> http://localhost:4000 (Swagger UI at /api/docs)
-npm run dev:frontend  # Terminal 2 -> http://localhost:5173
-```
-
----
-
-## Application Screenshots (Captured via Playwright E2E)
-
-### 1. Login & Registration (`AuthPage`)
-![Login and Registration Page](docs/screenshots/01-auth-login.png)
-
-### 2. Upcoming Events Dashboard & Search
-![Upcoming Events Dashboard](docs/screenshots/02-events-dashboard.png)
-
-### 3. Booking Modal with Ticket Stepper & Live Total Price
-![Booking Modal](docs/screenshots/03-booking-modal.png)
-
-### 4. My Bookings & Cancellation Confirmation
-![My Bookings Page](docs/screenshots/04-my-bookings.png)
-
-### 5. Admin Console
-![Admin Console](docs/screenshots/05-admin-console.png)
-
----
-
 ## Test Report
 
-Run all checks from the repository root:
+Run the full verification suite from the repository root:
 ```bash
 npm run lint
 npm run typecheck
@@ -123,8 +218,10 @@ npm run build
 npm run test:e2e
 ```
 
-### Suite Summary
-- **Backend Integration & Unit Suite (`vitest run --coverage`)**: **7 test files passed (58 / 58 tests passing)**
+### Suite Summary (Verified After Commit `56dcbff`)
+- **Lint & Typecheck**: `npm run lint` (`0` errors) and `npm run typecheck` (`0` errors) across both `backend` and `frontend`.
+- **Production Builds**: `npm run build` (`tsc` + `vite build`) succeeded with exit code `0`.
+- **Backend Suite (`vitest run --coverage`)**: **7 test files passed (58 / 58 tests passing)**:
   - `tests/auth.test.ts` — 10 passed
   - `tests/events.test.ts` — 18 passed
   - `tests/bookings.test.ts` — 15 passed (includes 30-way concurrent oversell & 10-way parallel cancel tests)
@@ -132,46 +229,51 @@ npm run test:e2e
   - `tests/timeBoundaries.test.ts` — 3 passed (UTC normalization + injectable clock boundaries)
   - `tests/security.test.ts` — 4 passed (Helmet, strict CORS, rate limiting, brute-force lockout)
   - `tests/openapi.test.ts` — 3 passed (Swagger UI, OpenAPI 3.0.3, router-vs-spec drift test)
-- **Frontend Component & Accessibility Suite (`vitest run --coverage`)**: **6 test files passed (11 / 11 tests passing, 0 `axe-core` violations)**
+- **Frontend Suite (`vitest run --coverage`)**: **6 test files passed (11 / 11 tests passing, 0 `axe-core` violations)**:
   - `tests/apiClient.test.ts` — 2 passed
   - `tests/AuthPage.test.tsx` — 2 passed
   - `tests/EventsDashboard.test.tsx` — 3 passed
   - `tests/MyBookingsPage.test.tsx` — 2 passed
   - `tests/AdminPanel.test.tsx` — 1 passed
   - `tests/AppFlow.test.tsx` — 1 passed
-- **Playwright End-to-End Suite (`npm run test:e2e`)**: **1 / 1 full-lifecycle E2E test passed** against real Express + fresh temporary SQLite file.
+- **Playwright End-to-End (`npm run test:e2e`)**: **1 / 1 full-lifecycle E2E test passed** (`e2e/booking-flow.spec.ts`) against real Express + fresh temporary SQLite file.
 
 ### Backend Coverage Per File (`v8`)
 
 | File | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s |
 | :--- | ---: | ---: | ---: | ---: | :--- |
-| **All files** | **96.79** | **90.05** | **96.33** | **96.79** | |
+| **All files** | **96.35** | **89.91** | **96.24** | **96.35** | |
 | `src/app.ts` | 100 | 100 | 100 | 100 | — |
+| `src/container.ts` | 100 | 100 | 100 | 100 | — |
 | `src/config/env.ts` | 0 | 0 | 0 | 0 | 1–30 |
-| `src/controllers/auth.controller.ts` | 100 | 83.33 | 100 | 100 | 14, 27 |
-| `src/controllers/booking.controller.ts` | 96.72 | 90 | 100 | 96.72 | 50–51 |
-| `src/controllers/event.controller.ts` | 100 | 87.5 | 100 | 100 | 40, 49 |
-| `src/db/database.ts` | 90.9 | 85.71 | 100 | 90.9 | 17–18 |
-| `src/db/migrations.ts` | 100 | 100 | 100 | 100 | — |
+| `src/controllers/auth.controller.ts` | 100 | 100 | 100 | 100 | — |
+| `src/controllers/booking.controller.ts` | 97.05 | 90 | 100 | 97.05 | 56–57 |
+| `src/controllers/controllerUtils.ts` | 75 | 50 | 100 | 75 | 7–8, 15 |
+| `src/controllers/event.controller.ts` | 100 | 100 | 100 | 100 | — |
+| `src/db/database.ts` | 92.85 | 87.5 | 75 | 92.85 | 21–22 |
+| `src/db/migrations.ts` | 100 | 100 | 75 | 100 | — |
 | `src/errors/AppError.ts` | 100 | 100 | 100 | 100 | — |
-| `src/middleware/auth.middleware.ts` | 85.71 | 83.33 | 100 | 85.71 | 27–29, 50–52 |
+| `src/middleware/auth.middleware.ts` | 84.44 | 76.92 | 100 | 84.44 | 17, 33–35, 55–57 |
 | `src/middleware/error.middleware.ts` | 51.42 | 33.33 | 100 | 51.42 | 22–39 |
 | `src/openapi/routeIntrospector.ts` | 96.92 | 66.66 | 100 | 96.92 | 97–98 |
 | `src/openapi/spec.ts` | 100 | 75 | 100 | 100 | 310 |
-| `src/repositories/booking.repository.ts` | 97.64 | 95.45 | 100 | 97.64 | 197–200 |
-| `src/repositories/event.repository.ts` | 100 | 96.29 | 100 | 100 | 150 |
+| `src/ports/index.ts` | 0 | 0 | 0 | 0 | *(TypeScript interfaces only)* |
+| `src/repositories/booking.repository.ts` | 97.64 | 95.45 | 100 | 97.64 | 200–203 |
+| `src/repositories/event.repository.ts` | 100 | 96.29 | 100 | 100 | 138 |
 | `src/repositories/user.repository.ts` | 100 | 100 | 100 | 100 | — |
 | `src/routes/*.ts` | 100 | 100 | 100 | 100 | — |
-| `src/services/auth.service.ts` | 100 | 94.28 | 87.5 | 100 | 55, 90 |
+| `src/services/auth.service.ts` | 100 | 92.85 | 100 | 100 | 42 |
 | `src/services/booking.service.ts` | 100 | 100 | 83.33 | 100 | — |
-| `src/services/event.service.ts` | 98.64 | 96.62 | 92.3 | 98.64 | 176, 180, 192 |
+| `src/services/event.service.ts` | 100 | 100 | 87.5 | 100 | — |
+| `src/services/loginThrottle.ts` | 100 | 100 | 100 | 100 | — |
+| `src/services/securityProviders.ts` | 100 | 100 | 100 | 100 | — |
 | `src/utils/validation.ts` | 92.95 | 81.25 | 100 | 92.95 | 55–56, 61–62, 81 |
+| `src/validation/schemas.ts` | 93.75 | 92.04 | 100 | 93.75 | 133–134, 142–147 |
 
 ### Uncovered Branch Analysis (Services & Controllers)
-- `auth.service.ts` (lines 55, 90) & default `clock = () => new Date()` arrow branches in `AuthService` / `BookingService` / `EventService`: `app.ts` always injects `clock`, so default constructor arrows are only fallbacks for direct instantiation; lines 55 and 90 are non-string fallbacks when `input.password` / `input.email` is non-string in `register`/`login`.
-- `event.service.ts` (line 158 `conflict.id !== id`): `conflict.id === id` is unreachable because line 156 already verified `eventCode.toLowerCase() !== existing.eventCode.toLowerCase()` and `event_code` is unique per row; lines 176, 180, 192 are partial `PUT` field fallbacks when `venue`, `category`, or `seatsAvailable` is passed individually.
-- `auth.controller.ts` (lines 14, 27) & `event.controller.ts` (lines 40, 49): `req.body ?? {}` nullish fallbacks are unreachable on normal `express.json()` requests because middleware initializes `req.body` or rejects malformed JSON before reaching the controller.
-- `booking.controller.ts` (lines 50–51): `catch (err) { next(err); }` in `myBookings` is a defensive error forwarder unreachable in normal SQLite operation unless the database connection itself is closed or corrupted.
+- `src/services/auth.service.ts` (line 42) & default `clock = () => new Date()` arrow fallbacks in `BookingService` / `EventService`: `container.ts` always supplies `clock`, so default constructor arrows only serve direct standalone instantiations.
+- `src/controllers/booking.controller.ts` (lines 56–57): `catch (err) { next(err); }` in `myBookings` is a defensive error forwarder only reachable if the underlying SQLite connection fails unexpectedly.
+- `src/controllers/controllerUtils.ts` (lines 7–8, 15): `!req.user` guard is unreachable behind `authenticate` middleware (which throws `401` first), and the non-object fallback in `toBodyRecord` is unreachable when `express.json()` parses valid JSON objects or rejects malformed JSON.
 
 ### Frontend Coverage Per File (`v8`)
 
@@ -194,17 +296,47 @@ npm run test:e2e
 
 ---
 
+## Application Screenshots
+
+Captured automatically during [`e2e/booking-flow.spec.ts`](e2e/booking-flow.spec.ts) against the live running Express + SQLite backend:
+
+### 1. Login & Registration (`AuthPage`)
+![Login and Registration Page](docs/screenshots/01-auth-login.png)
+
+### 2. Upcoming Events Dashboard & Search
+![Upcoming Events Dashboard](docs/screenshots/02-events-dashboard.png)
+
+### 3. Booking Modal with Ticket Stepper & Live Total Price
+![Booking Modal](docs/screenshots/03-booking-modal.png)
+
+### 4. My Bookings & Cancellation Confirmation
+![My Bookings Page](docs/screenshots/04-my-bookings.png)
+
+### 5. Admin Console
+![Admin Console](docs/screenshots/05-admin-console.png)
+
+---
+
+## Deployment
+
+- **Status**: Local-ready / verified in CI (`.github/workflows/ci.yml`); **no public URL deployed yet**.
+- **Production Deployment Notes**:
+  - **Backend**: Deploy `backend/` (`npm run build && npm start`) to a Node host supporting persistent volumes (for SQLite `DATABASE_PATH`), configuring `JWT_SECRET`, `CORS_ORIGIN`, and rate-limit env vars from `backend/.env.example`.
+  - **Frontend**: Deploy `frontend/dist` (`npm --prefix frontend run build`) to Vercel/Netlify and configure the `/api` rewrite or `VITE_API_URL` to point at the deployed backend origin.
+
+---
+
 ## My AI Usage
 
 ### AI Tools Used
-- **Antigravity (powered by Gemini)**: Used as an interactive pair-programming, testing, design-audit, and verification assistant across the full development lifecycle.
+- **Antigravity (powered by Gemini)**: Used as an interactive pair-programming, test-authoring, architectural review, UI/accessibility audit, and verification partner across every phase of the project.
 
 ### How AI Was Used
-1. **Architecture & Strict TDD**: Planned vertical Red-Green-Refactor slices (`backend` auth, events, bookings, concurrency, DB migrations, UTC clock boundaries, standardized error envelope, pagination/sorting, security hardening, OpenAPI introspection, and `frontend` components + Playwright E2E).
-2. **Test-First Generation & Audits**: Authored Supertest integration suites, SQLite constraint-bypass tests, Vitest + React Testing Library + `axe-core` accessibility audits, and Playwright browser E2E scenarios against a real backend + temporary SQLite file.
-3. **Design & Accessibility Iteration**: Audited live browser views at `360px`, `768px`, and `1280px`, identified horizontal overflow, AA contrast gaps, and heading-order violations, and iterated through verified fixes.
+1. **Strict TDD Vertical Slicing**: Planned and implemented backend and frontend features in Red -> Green -> Refactor increments under repository rules (`GEMINI.md`): auth, event CRUD/search, transactional booking/cancellation, concurrency stress tests, SQLite constraint migrations, UTC clock boundary tests, standardized error codes, pagination/sorting, security hardening, and OpenAPI introspection.
+2. **Assessor & Architectural Audits**: Performed adversarial requirement audits (finding missing concurrency locking, missing SQLite `CHECK` constraints, naive datetime timezone bugs, and SOLID coupling across services/repositories) and resolved them incrementally (`container.ts`, `ports/index.ts`, `validation/schemas.ts`, `controllerUtils.ts`).
+3. **Live Browser Design & Accessibility Iteration**: Ran live responsive browser inspections (`360px`, `768px`, `1280px`) and `axe-core` audits to identify and fix mobile navbar wrapping, heading-order violations, focus trapping, and AA color contrast, followed by a real-backend Playwright E2E suite.
 
 ### Reflection on AI Impact
-Enforcing strict TDD (`GEMINI.md`) prevented AI-generated shortcuts from drifting away from business rules and caught real defects early (such as naive ISO timestamp timezone drift, `heading-order` accessibility issues, `360px` navbar clipping, and ESLint `prefer-const` violations). Every generated claim and test metric was verified directly against live tool execution.
+AI dramatically accelerated boilerplate scaffolding, exhaustive edge-case test generation (e.g., 30-way parallel oversell tests, raw SQLite bypass tests, router-to-OpenAPI drift detection), and multi-file SOLID refactoring. Pairing AI with strict TDD (`GEMINI.md`) and mandatory command verification caught real defects—including `express-rate-limit` / `auth` middleware edge cases, mobile viewport overflow, calendar validation gaps, and strict TypeScript/ESLint errors—ensuring every behavior remained grounded in passing tests rather than assumptions.
 
-*(Raw unedited AI session transcript is preserved in [`prompts/`](prompts/).)*
+*(Raw, unedited AI session transcript is preserved in [`prompts/antigravity-session-transcript.jsonl`](prompts/antigravity-session-transcript.jsonl).)*
