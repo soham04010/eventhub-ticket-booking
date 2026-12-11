@@ -16,7 +16,7 @@ describe('App Semantic Landmarks & Optimistic Cancellation with Rollback', () =>
     const user = userEvent.setup();
     localStorage.setItem('eventpulse_token', 'valid-jwt');
 
-    let cancelShouldFail = true;
+    const cancelShouldFail = true;
 
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = typeof input === 'string' ? input : input.toString();

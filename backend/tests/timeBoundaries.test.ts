@@ -12,7 +12,7 @@ describe('UTC ISO-8601 Normalization & Injectable Clock Boundaries', () => {
 
   describe('UTC ISO-8601 Normalization', () => {
     it('normalizes offset and naive ISO datetimes to canonical UTC ISO-8601 strings', async () => {
-      let currentNow = new Date('2027-06-01T00:00:00.000Z');
+      const currentNow = new Date('2027-06-01T00:00:00.000Z');
       ctx = createTestContext({ clock: () => currentNow });
       const adminToken = ctx.createUserWithToken({ role: 'ADMIN' }).token;
       const userToken = ctx.createUserWithToken({ role: 'USER' }).token;
