@@ -1,0 +1,164 @@
+import request from 'supertest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createTestContext, TestContext } from './helpers/testApp';
+
+describe('Auth API (/api/auth)', () => {
+  let ctx: TestContext;
+
+  beforeEach(() => {
+    ctx = createTestContext();
+  });
+
+  afterEach(() => {
+    ctx.cleanup();
+  });
+
+  describe('POST /api/auth/register', () => {
+    it('registers a new user and returns a JWT token without password', async () => {
+      const res = await request(ctx.app).post('/api/auth/register').send({
+        name: 'Alice Johnson',
+        email: 'alice@example.com',
+        password: 'Password123!',
+      });
+
+      expect(res.status).toBe(201);
+      expect(res.body.token).toEqual(expect.any(String));
+      expect(res.body.user).toMatchObject({
+        name: 'Alice Johnson',
+        email: 'alice@example.com',
+        role: 'USER',
+      });
+      expect(res.body.user.id).toBeDefined();
+      expect(res.body.user.password).toBeUndefined();
+      expect(res.body.user.passwordHash).toBeUndefined();
+    });
+
+    it('rejects duplicate email registration (case-insensitive)', async () => {
+      await request(ctx.app).post('/api/auth/register').send({
+        name: 'Alice',
+        email: 'alice@example.com',
+        password: 'Password123!',
+      });
+
+      const res = await request(ctx.app).post('/api/auth/register').send({
+        name: 'Alice Clone',
+        email: 'ALICE@example.com',
+        password: 'Password123!',
+      });
+
+      expect(res.status).toBe(409);
+      expect(res.body.error).toMatch(/already/i);
+    });
+
+    it('rejects invalid input (missing fields, bad email, short password)', async () => {
+      const missingName = await request(ctx.app).post('/api/auth/register').send({
+        email: 'bob@example.com',
+        password: 'Password123!',
+      });
+      expect(missingName.status).toBe(400);
+
+      const badEmail = await request(ctx.app).post('/api/auth/register').send({
+        name: 'Bob',
+        email: 'not-an-email',
+        password: 'Password123!',
+      });
+      expect(badEmail.status).toBe(400);
+
+      const shortPass = await request(ctx.app).post('/api/auth/register').send({
+        name: 'Bob',
+        email: 'bob@example.com',
+        password: '123',
+      });
+      expect(shortPass.status).toBe(400);
+    });
+
+    it('always assigns USER role even if role is supplied in payload', async () => {
+      const res = await request(ctx.app).post('/api/auth/register').send({
+        name: 'Sneaky User',
+        email: 'sneaky@example.com',
+        password: 'Password123!',
+        role: 'ADMIN',
+      });
+
+      expect(res.status).toBe(201);
+      expect(res.body.user.role).toBe('USER');
+    });
+  });
+
+  describe('POST /api/auth/login', () => {
+    beforeEach(async () => {
+      await request(ctx.app).post('/api/auth/register').send({
+        name: 'Bob Builder',
+        email: 'bob@example.com',
+        password: 'Password123!',
+      });
+    });
+
+    it('logs in an existing user with valid credentials and returns JWT', async () => {
+      const res = await request(ctx.app).post('/api/auth/login').send({
+        email: 'bob@example.com',
+        password: 'Password123!',
+      });
+
+      expect(res.status).toBe(200);
+      expect(res.body.token).toEqual(expect.any(String));
+      expect(res.body.user).toMatchObject({
+        name: 'Bob Builder',
+        email: 'bob@example.com',
+        role: 'USER',
+      });
+    });
+
+    it('rejects wrong password or unknown email with 401', async () => {
+      const wrongPass = await request(ctx.app).post('/api/auth/login').send({
+        email: 'bob@example.com',
+        password: 'WrongPassword',
+      });
+      expect(wrongPass.status).toBe(401);
+
+      const unknownEmail = await request(ctx.app).post('/api/auth/login').send({
+        email: 'unknown@example.com',
+        password: 'Password123!',
+      });
+      expect(unknownEmail.status).toBe(401);
+    });
+
+    it('rejects missing credentials with 400', async () => {
+      const res = await request(ctx.app).post('/api/auth/login').send({
+        email: 'bob@example.com',
+      });
+      expect(res.status).toBe(400);
+    });
+  });
+
+  describe('GET /api/auth/me', () => {
+    it('returns 401 when token is missing or invalid', async () => {
+      const noHeader = await request(ctx.app).get('/api/auth/me');
+      expect(noHeader.status).toBe(401);
+
+      const badToken = await request(ctx.app)
+        .get('/api/auth/me')
+        .set('Authorization', 'Bearer invalid.jwt.token');
+      expect(badToken.status).toBe(401);
+    });
+
+    it('returns the authenticated user profile when JWT is valid', async () => {
+      const reg = await request(ctx.app).post('/api/auth/register').send({
+        name: 'Carol Danvers',
+        email: 'carol@example.com',
+        password: 'Password123!',
+      });
+
+      const res = await request(ctx.app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${reg.body.token}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.user).toMatchObject({
+        name: 'Carol Danvers',
+        email: 'carol@example.com',
+        role: 'USER',
+      });
+    });
+  });
+});
