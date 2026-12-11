@@ -101,18 +101,19 @@ export class BookingRepository {
     tickets: number;
     nowIso: string;
   }): { booking: BookingEntity; event: EventEntity } {
+    // Safety: better-sqlite3 runs transactions synchronously inside a single SQLite
+    // IMMEDIATE write lock (`BEGIN IMMEDIATE`), serializing concurrent writers at the
+    // database level before any seat update occurs. Combined with the conditional
+    // `WHERE id = ? AND seats_available >= ?` predicate and `updateResult.changes === 0`
+    // verification (plus the schema's `CHECK(seats_available >= 0)` constraint), SQLite
+    // atomically prevents check-then-act races and guarantees seats_available can never
+    // be oversold or go negative even under concurrent HTTP requests.
     const tx = this.db.transaction(() => {
       const event = this.requireExistingEvent(params.eventId);
       this.assertEventUpcoming(
         event,
         'Cannot book tickets for an event that has already started or passed'
       );
-
-      if (params.tickets > event.seatsAvailable) {
-        throw new BadRequestError(
-          `Only ${event.seatsAvailable} seat(s) available for this event`
-        );
-      }
 
       const updateResult = this.db
         .prepare(
@@ -123,7 +124,9 @@ export class BookingRepository {
         .run(params.tickets, params.nowIso, params.eventId, params.tickets);
 
       if (updateResult.changes === 0) {
-        throw new BadRequestError('Insufficient seats available');
+        throw new BadRequestError(
+          `Only ${event.seatsAvailable} seat(s) available for this event`
+        );
       }
 
       const totalPrice = Number((event.ticketPrice * params.tickets).toFixed(2));
@@ -156,7 +159,7 @@ export class BookingRepository {
       return { booking, event: updatedEvent };
     });
 
-    return tx();
+    return tx.immediate();
   }
 
   public cancelBookingAtomic(params: {
@@ -164,6 +167,11 @@ export class BookingRepository {
     userId: string;
     nowIso: string;
   }): { booking: BookingEntity; event: EventEntity } {
+    // Safety: Executing inside `BEGIN IMMEDIATE` ensures parallel cancel requests
+    // serialize on the write lock. Guarding the state transition with a conditional
+    // `WHERE id = ? AND status = 'confirmed'` UPDATE and checking `changes === 0`
+    // guarantees only the first cancellation can transition the row and restore seats;
+    // every subsequent parallel request sees `changes === 0` and rolls back cleanly.
     const tx = this.db.transaction(() => {
       const row = this.db
         .prepare('SELECT * FROM bookings WHERE id = ?')
@@ -177,19 +185,19 @@ export class BookingRepository {
         throw new ForbiddenError('Only the user who made this booking can cancel it');
       }
 
-      if (row.status === 'cancelled') {
-        throw new BadRequestError('Booking is already cancelled');
-      }
-
       const event = this.requireExistingEvent(row.event_id);
       this.assertEventUpcoming(
         event,
         'Cannot cancel a booking after the event has already started'
       );
 
-      this.db
-        .prepare('UPDATE bookings SET status = ? WHERE id = ?')
-        .run('cancelled', row.id);
+      const cancelResult = this.db
+        .prepare(`UPDATE bookings SET status = 'cancelled' WHERE id = ? AND status = 'confirmed'`)
+        .run(row.id);
+
+      if (cancelResult.changes === 0) {
+        throw new BadRequestError('Booking is already cancelled');
+      }
 
       this.db
         .prepare(
@@ -208,7 +216,7 @@ export class BookingRepository {
       return { booking: updatedBooking, event: updatedEvent };
     });
 
-    return tx();
+    return tx.immediate();
   }
 
   public addSeatsAtomic(eventId: string, seats: number, nowIso: string): EventEntity {
