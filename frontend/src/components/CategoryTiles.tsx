@@ -53,7 +53,7 @@ export function CategoryTiles({
               aria-label={`Browse ${tile.label} events`}
               aria-pressed={active}
               onClick={() => onSelectCategory(tile.id)}
-              className={`group flex flex-col items-start gap-2 rounded-2xl border p-3.5 text-left transition ${
+              className={`group flex flex-col items-start gap-2 rounded-2xl border p-3.5 text-left transition duration-200 active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100 ${
                 active
                   ? 'border-[var(--color-brand-700)] bg-[var(--color-brand-800)] text-white shadow-sm'
                   : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-primary)] shadow-[var(--shadow-card)] hover:-translate-y-0.5 hover:border-[var(--color-brand-600)]'
@@ -63,7 +63,7 @@ export function CategoryTiles({
                 className={`flex h-9 w-9 items-center justify-center rounded-xl transition ${
                   active
                     ? 'bg-white/15 text-orange-300'
-                    : 'bg-[var(--surface-subtle)] text-[var(--color-brand-700)] group-hover:bg-[var(--color-brand-50)]'
+                    : 'bg-[var(--surface-subtle)] text-[var(--brand-accent-text)] group-hover:bg-[var(--brand-soft-bg)]'
                 }`}
               >
                 <Icon className="h-4 w-4" aria-hidden="true" />

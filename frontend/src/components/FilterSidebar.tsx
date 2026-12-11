@@ -63,7 +63,7 @@ function FilterFields({
         <button
           type="button"
           onClick={onClearAll}
-          className="inline-flex min-h-[44px] items-center gap-1 rounded-lg px-3 text-xs font-semibold text-[var(--color-cta)] transition hover:bg-[var(--cta-soft)]"
+          className="inline-flex min-h-[44px] items-center gap-1 rounded-lg px-3 text-xs font-semibold text-[var(--cta-soft-text)] transition hover:bg-[var(--cta-soft)]"
         >
           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
           Clear all

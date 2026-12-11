@@ -22,6 +22,7 @@ import {
   getCategoryBadgeClass,
   isEventStarted,
 } from '../utils/format';
+import { AnimatedPrice } from './AnimatedPrice';
 import { CategoryCoverArt } from './CategoryCoverArt';
 
 interface BookingConfirmationResult {
@@ -65,12 +66,12 @@ export function EventDetailPage({
         <div
           role="status"
           aria-busy="true"
-          className="space-y-6 animate-pulse motion-reduce:animate-none"
+          className="space-y-6 motion-reduce:animate-none"
         >
-          <div className="h-56 w-full rounded-3xl bg-[var(--surface-subtle)]" />
+          <div className="skeleton-shimmer h-56 w-full rounded-3xl" />
           <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
-            <div className="h-64 rounded-2xl bg-[var(--surface-card)]" />
-            <div className="h-72 rounded-2xl bg-[var(--surface-card)]" />
+            <div className="skeleton-shimmer h-64 rounded-2xl" />
+            <div className="skeleton-shimmer h-72 rounded-2xl" />
           </div>
         </div>
       </section>
@@ -83,7 +84,7 @@ export function EventDetailPage({
         <button
           type="button"
           onClick={onBack}
-          className="mb-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3.5 py-2 text-sm font-semibold text-[var(--text-primary)]"
+          className="mb-4 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3.5 py-2 text-sm font-semibold text-[var(--text-primary)]"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Back to Events
@@ -463,7 +464,7 @@ export function EventDetailPage({
                         aria-label="Decrease tickets"
                         disabled={disabled || validTicketCount <= 1 || submitting}
                         onClick={() => stepTickets(-1)}
-                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-primary)] transition hover:border-[var(--border-strong)] disabled:cursor-not-allowed disabled:opacity-40"
+                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-primary)] transition hover:border-[var(--border-strong)] active:scale-[0.98] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         <Minus className="h-4 w-4" aria-hidden="true" />
                       </button>
@@ -490,7 +491,7 @@ export function EventDetailPage({
                           submitting
                         }
                         onClick={() => stepTickets(1)}
-                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-primary)] transition hover:border-[var(--border-strong)] disabled:cursor-not-allowed disabled:opacity-40"
+                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-primary)] transition hover:border-[var(--border-strong)] active:scale-[0.98] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         <Plus className="h-4 w-4" aria-hidden="true" />
                       </button>
@@ -505,9 +506,10 @@ export function EventDetailPage({
                       {formatCurrency(activeEvent.ticketPrice)} × {validTicketCount}{' '}
                       {validTicketCount === 1 ? 'ticket' : 'tickets'}
                     </span>
-                    <strong className="font-display text-base font-extrabold tabular-nums text-[var(--text-primary)] lg:text-lg">
-                      {formatCurrency(validTicketCount * activeEvent.ticketPrice)}
-                    </strong>
+                    <AnimatedPrice
+                      amount={validTicketCount * activeEvent.ticketPrice}
+                      className="font-display text-base font-extrabold text-[var(--text-primary)] lg:text-lg"
+                    />
                   </div>
                 </div>
 
@@ -520,7 +522,7 @@ export function EventDetailPage({
                   className={`inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-display text-sm font-bold transition ${
                     disabled
                       ? 'cursor-not-allowed border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-muted)]'
-                      : 'bg-[var(--color-cta)] text-white shadow-[var(--shadow-cta)] hover:bg-[var(--color-cta-hover)] disabled:opacity-60'
+                      : 'bg-[var(--color-cta)] text-white shadow-[var(--shadow-cta)] hover:bg-[var(--color-cta-hover)] active:scale-[0.98] motion-reduce:active:scale-100 disabled:opacity-60'
                   }`}
                 >
                   <Ticket className="h-4 w-4" aria-hidden="true" />

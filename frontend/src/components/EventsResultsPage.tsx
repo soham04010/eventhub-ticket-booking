@@ -307,13 +307,13 @@ export function EventsResultsPage({
               {[1, 2, 3].map((n) => (
                 <div
                   key={n}
-                  className="flex h-44 flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] sm:flex-row animate-pulse motion-reduce:animate-none"
+                  className="flex h-44 flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] sm:flex-row motion-reduce:animate-none"
                 >
-                  <div className="h-24 bg-[var(--surface-subtle)] sm:h-full sm:w-52" />
+                  <div className="skeleton-shimmer h-24 sm:h-full sm:w-52" />
                   <div className="flex-1 space-y-3 p-5">
-                    <div className="h-5 w-1/3 rounded bg-[var(--surface-subtle)]" />
-                    <div className="h-6 w-2/3 rounded bg-[var(--surface-subtle)]" />
-                    <div className="h-4 w-1/2 rounded bg-[var(--surface-subtle)]" />
+                    <div className="skeleton-shimmer h-5 w-1/3 rounded" />
+                    <div className="skeleton-shimmer h-6 w-2/3 rounded" />
+                    <div className="skeleton-shimmer h-4 w-1/2 rounded" />
                   </div>
                 </div>
               ))}

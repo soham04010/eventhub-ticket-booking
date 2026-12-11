@@ -241,7 +241,7 @@ export function Navbar({
                         onClick={() => handleMenuNavigate('bookings')}
                         className="flex min-h-[44px] w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium text-[var(--text-primary)] transition hover:bg-[var(--surface-subtle)]"
                       >
-                        <Ticket className="h-4 w-4 text-[var(--color-brand-700)]" aria-hidden="true" />
+                        <Ticket className="h-4 w-4 text-[var(--brand-accent-text)]" aria-hidden="true" />
                         <span>My Bookings</span>
                       </button>
 
@@ -253,7 +253,7 @@ export function Navbar({
                           className="flex min-h-[44px] w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium text-[var(--text-primary)] transition hover:bg-[var(--surface-subtle)]"
                         >
                           <ShieldCheck
-                            className="h-4 w-4 text-[var(--color-brand-700)]"
+                            className="h-4 w-4 text-[var(--brand-accent-text)]"
                             aria-hidden="true"
                           />
                           <span>Admin Console</span>
@@ -397,7 +397,7 @@ export function Navbar({
                 onClick={() => handleMenuNavigate('bookings')}
                 className="flex min-h-[44px] w-full items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-4 py-2.5 text-left text-sm font-semibold text-[var(--text-primary)] transition hover:border-[var(--border-strong)]"
               >
-                <Ticket className="h-4 w-4 text-[var(--color-brand-700)]" aria-hidden="true" />
+                <Ticket className="h-4 w-4 text-[var(--brand-accent-text)]" aria-hidden="true" />
                 <span>My Bookings</span>
               </button>
 
@@ -408,7 +408,7 @@ export function Navbar({
                   className="flex min-h-[44px] w-full items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-4 py-2.5 text-left text-sm font-semibold text-[var(--text-primary)] transition hover:border-[var(--border-strong)]"
                 >
                   <ShieldCheck
-                    className="h-4 w-4 text-[var(--color-brand-700)]"
+                    className="h-4 w-4 text-[var(--brand-accent-text)]"
                     aria-hidden="true"
                   />
                   <span>Admin Console</span>
@@ -424,7 +424,7 @@ export function Navbar({
                   {theme === 'dark' ? (
                     <Sun className="h-4 w-4 text-amber-500" aria-hidden="true" />
                   ) : (
-                    <Moon className="h-4 w-4 text-[var(--color-brand-700)]" aria-hidden="true" />
+                    <Moon className="h-4 w-4 text-[var(--brand-accent-text)]" aria-hidden="true" />
                   )}
                   <span>{theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}</span>
                 </button>

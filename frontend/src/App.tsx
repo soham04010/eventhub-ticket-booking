@@ -109,20 +109,52 @@ export function App() {
     if (typeof window === 'undefined') return '/';
     return getRedirectFromLocation(window.location.pathname, window.location.search);
   });
-  const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(
-    null
-  );
-  const toastTimerRef = useRef<number | null>(null);
+  const [toasts, setToasts] = useState<
+    Array<{ id: string; type: 'success' | 'error'; text: string }>
+  >([]);
+  const toastTimersRef = useRef<Map<string, number>>(new Map());
+  const toastCounterRef = useRef(0);
 
-  const showToast = useCallback((type: 'success' | 'error', text: string) => {
-    if (toastTimerRef.current !== null) {
-      window.clearTimeout(toastTimerRef.current);
+  const dismissToast = useCallback((id: string) => {
+    const timer = toastTimersRef.current.get(id);
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+      toastTimersRef.current.delete(id);
     }
-    setToast({ type, text });
-    toastTimerRef.current = window.setTimeout(() => {
-      setToast(null);
-      toastTimerRef.current = null;
-    }, 4500);
+    setToasts((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const showToast = useCallback(
+    (type: 'success' | 'error', text: string) => {
+      toastCounterRef.current += 1;
+      const id = `toast-${Date.now()}-${toastCounterRef.current}`;
+      setToasts((prev) => {
+        const next = [...prev, { id, type, text }];
+        if (next.length > 4) {
+          const evicted = next[0];
+          const evictedTimer = toastTimersRef.current.get(evicted.id);
+          if (evictedTimer !== undefined) {
+            window.clearTimeout(evictedTimer);
+            toastTimersRef.current.delete(evicted.id);
+          }
+          return next.slice(-4);
+        }
+        return next;
+      });
+      const timer = window.setTimeout(() => {
+        dismissToast(id);
+      }, 4500);
+      toastTimersRef.current.set(id, timer);
+    },
+    [dismissToast]
+  );
+
+  useEffect(() => {
+    const timers = toastTimersRef.current;
+    return () => {
+      timers.forEach((timerId) => window.clearTimeout(timerId));
+      timers.clear();
+    };
   }, []);
 
   const clearSessionState = useCallback((redirectTarget: string) => {
@@ -596,36 +628,43 @@ export function App() {
         onToggleTheme={toggleTheme}
       />
 
-      {toast && (
-        <div className="fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] left-4 z-50 sm:left-auto sm:max-w-sm md:bottom-4">
-          <div
-            role={toast.type === 'error' ? 'alert' : 'status'}
-            aria-live={toast.type === 'error' ? 'assertive' : 'polite'}
-            className="flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-medium shadow-[var(--shadow-modal)] backdrop-blur"
-            style={
-              toast.type === 'success'
-                ? {
-                    backgroundColor: 'var(--success-bg)',
-                    borderColor: 'var(--success-border)',
-                    color: 'var(--success-text)',
-                  }
-                : {
-                    backgroundColor: 'var(--danger-bg)',
-                    borderColor: 'var(--danger-border)',
-                    color: 'var(--danger-text)',
-                  }
-            }
-          >
-            <span>{toast.text}</span>
-            <button
-              type="button"
-              aria-label="Dismiss notification"
-              onClick={() => setToast(null)}
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-current opacity-80 transition hover:opacity-100"
+      {toasts.length > 0 && (
+        <div
+          role="region"
+          aria-label="Notifications"
+          className="fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] left-4 z-50 flex flex-col gap-2 sm:left-auto sm:w-full sm:max-w-sm md:bottom-4"
+        >
+          {toasts.map((toast) => (
+            <div
+              key={toast.id}
+              role={toast.type === 'error' ? 'alert' : 'status'}
+              aria-live={toast.type === 'error' ? 'assertive' : 'polite'}
+              className="animate-toast-enter flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-medium shadow-[var(--shadow-modal)] backdrop-blur motion-reduce:animate-none"
+              style={
+                toast.type === 'success'
+                  ? {
+                      backgroundColor: 'var(--success-bg)',
+                      borderColor: 'var(--success-border)',
+                      color: 'var(--success-text)',
+                    }
+                  : {
+                      backgroundColor: 'var(--danger-bg)',
+                      borderColor: 'var(--danger-border)',
+                      color: 'var(--danger-text)',
+                    }
+              }
             >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
+              <span>{toast.text}</span>
+              <button
+                type="button"
+                aria-label={`Dismiss notification: ${toast.text}`}
+                onClick={() => dismissToast(toast.id)}
+                className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-current opacity-80 transition hover:opacity-100 active:scale-[0.98] motion-reduce:active:scale-100"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          ))}
         </div>
       )}
 
@@ -634,6 +673,12 @@ export function App() {
         tabIndex={-1}
         className="pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] focus:outline-none md:pb-8"
       >
+        <div
+          key={activeView}
+          data-testid="route-transition-container"
+          data-route-view={activeView}
+          className="animate-route-enter motion-reduce:animate-none"
+        >
         {activeView === 'events' && (
           <EventsDashboard
             events={events}
@@ -711,6 +756,7 @@ export function App() {
             />
           </div>
         )}
+        </div>
       </main>
     </div>
   );

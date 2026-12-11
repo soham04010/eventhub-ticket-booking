@@ -122,16 +122,16 @@ export function MyBookingsPage({
           {[1, 2].map((n) => (
             <div
               key={n}
-              className="flex flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] sm:flex-row animate-pulse motion-reduce:animate-none"
+              className="flex flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] sm:flex-row motion-reduce:animate-none"
             >
-              <div className="h-24 w-full bg-[var(--surface-subtle)] sm:h-auto sm:w-32" />
+              <div className="skeleton-shimmer h-24 w-full sm:h-auto sm:w-32" />
               <div className="flex flex-1 flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
                 <div className="flex-1 space-y-2.5">
-                  <div className="h-5 w-24 rounded-full bg-[var(--surface-subtle)]" />
-                  <div className="h-6 w-1/2 rounded bg-[var(--surface-subtle)]" />
-                  <div className="h-4 w-2/3 rounded bg-[var(--surface-subtle)]" />
+                  <div className="skeleton-shimmer h-5 w-24 rounded-full" />
+                  <div className="skeleton-shimmer h-6 w-1/2 rounded" />
+                  <div className="skeleton-shimmer h-4 w-2/3 rounded" />
                 </div>
-                <div className="h-10 w-32 rounded-xl bg-[var(--surface-subtle)]" />
+                <div className="skeleton-shimmer h-10 w-32 rounded-xl" />
               </div>
             </div>
           ))}
@@ -192,7 +192,7 @@ export function MyBookingsPage({
               return (
                 <article
                   key={booking.id}
-                  className="relative flex flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] sm:flex-row"
+                  className="relative flex flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-card-hover)] motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:flex-row"
                 >
                   {/* Left Ticket Date Stub */}
                   <div
@@ -283,7 +283,7 @@ export function MyBookingsPage({
                             type="button"
                             disabled={cancellingId === booking.id}
                             onClick={() => setPendingCancel(booking)}
-                            className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-4 py-2 text-sm font-semibold transition disabled:opacity-50"
+                            className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-4 py-2 text-sm font-semibold transition active:scale-[0.98] motion-reduce:active:scale-100 disabled:opacity-50"
                             style={{
                               backgroundColor: 'var(--danger-bg)',
                               borderColor: 'var(--danger-border)',

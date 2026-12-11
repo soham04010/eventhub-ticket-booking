@@ -2,7 +2,8 @@ import { FormEvent, useRef, useState } from 'react';
 import { Minus, Plus, X } from 'lucide-react';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import { EventItem } from '../types';
-import { formatCurrency, formatDateTime } from '../utils/format';
+import { formatDateTime } from '../utils/format';
+import { AnimatedPrice } from './AnimatedPrice';
 
 interface BookingModalProps {
   event: EventItem;
@@ -62,7 +63,7 @@ export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--color-brand-600)]">
+            <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--brand-accent-text)]">
               {event.eventCode}
             </span>
             <h2
@@ -113,7 +114,7 @@ export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {
                 aria-label="Decrease tickets"
                 disabled={validTicketCount <= 1 || submitting}
                 onClick={() => stepTickets(-1)}
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-primary)] transition hover:border-[var(--border-strong)] disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-primary)] transition hover:border-[var(--border-strong)] active:scale-[0.98] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Minus className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -133,7 +134,7 @@ export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {
                 aria-label="Increase tickets"
                 disabled={validTicketCount >= event.seatsAvailable || submitting}
                 onClick={() => stepTickets(1)}
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-primary)] transition hover:border-[var(--border-strong)] disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-primary)] transition hover:border-[var(--border-strong)] active:scale-[0.98] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -148,26 +149,25 @@ export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {
             className="flex items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-4 py-3"
           >
             <span className="text-sm font-medium text-[var(--text-secondary)]">Total Price</span>
-            <span
-              className="font-display text-xl font-extrabold tabular-nums"
+            <AnimatedPrice
+              amount={validTicketCount * event.ticketPrice}
+              className="font-display text-xl font-extrabold"
               style={{ color: 'var(--success-text)' }}
-            >
-              {formatCurrency(validTicketCount * event.ticketPrice)}
-            </span>
+            />
           </div>
 
           <div className="flex gap-3">
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[44px] flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] py-2.5 text-sm font-semibold text-[var(--text-primary)] transition hover:border-[var(--border-strong)]"
+              className="min-h-[44px] flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] py-2.5 text-sm font-semibold text-[var(--text-primary)] transition hover:border-[var(--border-strong)] active:scale-[0.98] motion-reduce:active:scale-100"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="min-h-[44px] flex-1 rounded-xl bg-[var(--color-cta)] py-2.5 font-display text-sm font-bold text-white shadow-[var(--shadow-cta)] transition hover:bg-[var(--color-cta-hover)] disabled:opacity-60"
+              className="min-h-[44px] flex-1 rounded-xl bg-[var(--color-cta)] py-2.5 font-display text-sm font-bold text-white shadow-[var(--shadow-cta)] transition hover:bg-[var(--color-cta-hover)] active:scale-[0.98] motion-reduce:active:scale-100 disabled:opacity-60"
             >
               {submitting ? 'Booking...' : 'Confirm Booking'}
             </button>

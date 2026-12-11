@@ -143,7 +143,7 @@ export function EventsDashboard({
                 <button
                   type="button"
                   onClick={onBrowseAll}
-                  className="inline-flex min-h-[44px] items-center rounded-xl px-2 text-sm font-semibold text-[var(--color-brand-700)] hover:underline"
+                  className="inline-flex min-h-[44px] items-center rounded-xl px-2 text-sm font-semibold text-[var(--brand-accent-text)] hover:underline"
                 >
                   Open full filter view
                 </button>
@@ -161,17 +161,17 @@ export function EventsDashboard({
               {[1, 2, 3].map((n) => (
                 <div
                   key={n}
-                  className="flex h-80 flex-col justify-between overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] animate-pulse motion-reduce:animate-none"
+                  className="flex h-80 flex-col justify-between overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] motion-reduce:animate-none"
                 >
-                  <div className="h-24 w-full bg-[var(--surface-subtle)]" />
+                  <div className="skeleton-shimmer h-24 w-full" />
                   <div className="space-y-3 p-5">
-                    <div className="h-6 w-3/4 rounded bg-[var(--surface-subtle)]" />
-                    <div className="h-4 w-full rounded bg-[var(--surface-subtle)]" />
-                    <div className="h-4 w-2/3 rounded bg-[var(--surface-subtle)]" />
+                    <div className="skeleton-shimmer h-6 w-3/4 rounded" />
+                    <div className="skeleton-shimmer h-4 w-full rounded" />
+                    <div className="skeleton-shimmer h-4 w-2/3 rounded" />
                   </div>
                   <div className="flex items-center justify-between border-t border-[var(--border-subtle)] p-5 pt-4">
-                    <div className="h-6 w-20 rounded bg-[var(--surface-subtle)]" />
-                    <div className="h-10 w-28 rounded-xl bg-[var(--surface-subtle)]" />
+                    <div className="skeleton-shimmer h-6 w-20 rounded" />
+                    <div className="skeleton-shimmer h-10 w-28 rounded-xl" />
                   </div>
                 </div>
               ))}

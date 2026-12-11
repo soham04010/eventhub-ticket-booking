@@ -66,7 +66,7 @@ export function HappeningSoonCarousel({
           return (
             <article
               key={`soon-${event.id}`}
-              className="flex w-[84%] shrink-0 snap-start flex-col justify-between overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] sm:w-[310px]"
+              className="flex w-[84%] shrink-0 snap-start flex-col justify-between overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] transition duration-200 hover:-translate-y-0.5 hover:border-[var(--color-brand-600)] hover:shadow-[var(--shadow-card-hover)] motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:w-[310px]"
             >
               <div>
                 <div className="relative">
@@ -83,7 +83,7 @@ export function HappeningSoonCarousel({
 
                 <div className="p-4">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--color-brand-700)]">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--brand-accent-text)]">
                       {event.category}
                     </span>
                     {lowSeats && (
@@ -139,7 +139,7 @@ export function HappeningSoonCarousel({
                   className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 py-2 font-display text-xs font-bold transition ${
                     soldOut
                       ? 'cursor-not-allowed border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-muted)]'
-                      : 'bg-[var(--color-cta)] text-white shadow-[var(--shadow-cta)] hover:bg-[var(--color-cta-hover)]'
+                      : 'bg-[var(--color-cta)] text-white shadow-[var(--shadow-cta)] hover:bg-[var(--color-cta-hover)] active:scale-[0.98] motion-reduce:active:scale-100'
                   }`}
                 >
                   <Ticket className="h-3.5 w-3.5" aria-hidden="true" />
