@@ -1,29 +1,17 @@
 import Database from 'better-sqlite3';
 import {
+  EventQueryOptions,
+  EventSearchFilters,
+  IEventRepository,
+} from '../ports';
+import {
   EventEntity,
-  EventSortField,
   PaginatedEventsResult,
-  SortOrder,
 } from '../types';
 
-export interface EventSearchFilters {
-  name?: string;
-  venue?: string;
-  category?: string;
-  startDate?: string;
-  endDate?: string;
-  minPrice?: number;
-  maxPrice?: number;
-  includePast?: boolean;
-  nowIso: string;
-}
+export type { EventQueryOptions, EventSearchFilters };
 
-export interface EventQueryOptions {
-  page: number;
-  limit: number;
-  sortBy: EventSortField;
-  sortOrder: SortOrder;
-}
+import { EventSortField } from '../types';
 
 const SORT_COLUMN_MAP: Record<EventSortField, string> = {
   dateTime: 'date_time',
@@ -46,10 +34,10 @@ interface EventRow {
   updated_at: string;
 }
 
-export class EventRepository {
+export class EventRepository implements IEventRepository {
   constructor(private readonly db: Database.Database) {}
 
-  public mapRow(row: EventRow): EventEntity {
+  private mapRow(row: EventRow): EventEntity {
     return {
       id: row.id,
       eventCode: row.event_code,

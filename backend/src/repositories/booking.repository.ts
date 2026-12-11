@@ -5,12 +5,15 @@ import {
   NotFoundError,
 } from '../errors/AppError';
 import {
+  IBookingRepository,
+  IEventRepository,
+} from '../ports';
+import {
   BookingEntity,
   BookingStatus,
   BookingWithEvent,
   EventEntity,
 } from '../types';
-import { EventRepository } from './event.repository';
 
 interface BookingRow {
   id: string;
@@ -32,10 +35,10 @@ interface BookingJoinRow extends BookingRow {
   event_seats_available: number;
 }
 
-export class BookingRepository {
+export class BookingRepository implements IBookingRepository {
   constructor(
     private readonly db: Database.Database,
-    private readonly eventRepo: EventRepository
+    private readonly eventRepo: IEventRepository
   ) {}
 
   private mapRow(row: BookingRow): BookingEntity {

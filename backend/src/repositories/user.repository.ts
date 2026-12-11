@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3';
+import { IUserRepository } from '../ports';
 import { PublicUser, User, UserRole } from '../types';
 
 interface UserRow {
@@ -10,7 +11,7 @@ interface UserRow {
   created_at: string;
 }
 
-export class UserRepository {
+export class UserRepository implements IUserRepository {
   constructor(private readonly db: Database.Database) {}
 
   private mapRow(row: UserRow): User {
