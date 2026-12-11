@@ -165,6 +165,7 @@ export function AdminPanel({
     return {
       total: events.length,
       upcoming,
+      openUpcoming: upcoming - soldOut,
       soldOut,
       past,
       totalSeats: seats,
@@ -409,9 +410,9 @@ export function AdminPanel({
           </p>
           <div className="space-y-1.5 text-xs text-[var(--text-secondary)]">
             <div className="flex items-center justify-between">
-              <span>Upcoming</span>
+              <span>Available</span>
               <strong className="tabular-nums text-[var(--text-primary)]">
-                {summary.upcoming}
+                {summary.openUpcoming}
               </strong>
             </div>
             <div className="flex items-center justify-between">

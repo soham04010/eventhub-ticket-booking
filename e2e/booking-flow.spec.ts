@@ -43,40 +43,80 @@ test.describe('EventPulse End-to-End Flow (Real Backend + Fresh SQLite)', () => 
     const future10Days = toLocalDateTimeInput(new Date(Date.now() + 10 * 24 * 60 * 60 * 1000));
     const future2Hours = toLocalDateTimeInput(new Date(Date.now() + 2 * 60 * 60 * 1000));
 
+    const createEventViaDrawer = async (opts: {
+      code: string;
+      name: string;
+      venue: string;
+      category: string;
+      dateTime: string;
+      price: string;
+      seats: string;
+      description?: string;
+    }) => {
+      await page.getByRole('button', { name: /add event/i }).click();
+      const drawer = page.getByRole('dialog', { name: /add new event/i });
+      await drawer.getByLabel(/event code/i).fill(opts.code);
+      await drawer.getByLabel(/event name/i).fill(opts.name);
+      await drawer.getByLabel(/venue/i).fill(opts.venue);
+      await drawer.getByLabel(/category/i).selectOption(opts.category);
+      await drawer.getByLabel(/date & time/i).fill(opts.dateTime);
+      await drawer.getByLabel(/ticket price/i).fill(opts.price);
+      await drawer.getByLabel(/seats available/i).fill(opts.seats);
+      if (opts.description) {
+        await drawer.getByLabel(/description/i).fill(opts.description);
+      }
+      await drawer.getByRole('button', { name: /create event/i }).click();
+      await expect(drawer).toBeHidden();
+    };
+
     // Event 1: Bookable concert
-    await page.getByLabel(/event code/i).fill('CON-E2E-01');
-    await page.getByLabel(/event name/i).fill('Midnight Jazz Showcase');
-    await page.getByLabel(/venue/i).fill('Skyline Hall');
-    await page.getByLabel(/category/i).selectOption('concert');
-    await page.getByLabel(/date & time/i).fill(future7Days);
-    await page.getByLabel(/ticket price/i).fill('75');
-    await page.getByLabel(/seats available/i).fill('10');
-    await page.getByLabel(/description/i).fill('Live quartet performance under the skyline.');
-    await page.getByRole('button', { name: /create event/i }).click();
+    await createEventViaDrawer({
+      code: 'CON-E2E-01',
+      name: 'Midnight Jazz Showcase',
+      venue: 'Skyline Hall',
+      category: 'concert',
+      dateTime: future7Days,
+      price: '75',
+      seats: '10',
+      description: 'Live quartet performance under the skyline.',
+    });
     await expect(page.getByText('Midnight Jazz Showcase')).toBeVisible();
 
     // Event 2: Sold-out event
-    await page.getByLabel(/event code/i).fill('SOL-E2E-02');
-    await page.getByLabel(/event name/i).fill('Sold Out Gala');
-    await page.getByLabel(/venue/i).fill('Grand Theatre');
-    await page.getByLabel(/category/i).selectOption('theatre');
-    await page.getByLabel(/date & time/i).fill(future10Days);
-    await page.getByLabel(/ticket price/i).fill('120');
-    await page.getByLabel(/seats available/i).fill('0');
-    await page.getByRole('button', { name: /create event/i }).click();
+    await createEventViaDrawer({
+      code: 'SOL-E2E-02',
+      name: 'Sold Out Gala',
+      venue: 'Grand Theatre',
+      category: 'theatre',
+      dateTime: future10Days,
+      price: '120',
+      seats: '0',
+    });
     await expect(page.getByText('Sold Out Gala')).toBeVisible();
 
     // Event 3: Event starting in 2 hours (for past-event disabled check)
-    await page.getByLabel(/event code/i).fill('PST-E2E-03');
-    await page.getByLabel(/event name/i).fill('Boundary Start Concert');
-    await page.getByLabel(/venue/i).fill('Clock Arena');
-    await page.getByLabel(/category/i).selectOption('concert');
-    await page.getByLabel(/date & time/i).fill(future2Hours);
-    await page.getByLabel(/ticket price/i).fill('50');
-    await page.getByLabel(/seats available/i).fill('15');
-    await page.getByRole('button', { name: /create event/i }).click();
+    await createEventViaDrawer({
+      code: 'PST-E2E-03',
+      name: 'Boundary Start Concert',
+      venue: 'Clock Arena',
+      category: 'concert',
+      dateTime: future2Hours,
+      price: '50',
+      seats: '15',
+    });
     await expect(page.getByText('Boundary Start Concert')).toBeVisible();
 
+    // Verify summary cards and table screenshot before switching to Administrators tab
+    const summaryRegion = page.getByRole('region', { name: /inventory summary/i });
+    await expect(summaryRegion.getByText('3', { exact: true }).first()).toBeVisible();
+    await expect(summaryRegion.getByText('25', { exact: true })).toBeVisible();
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '05-admin-console.png') });
+
+    // Switch to Administrators sidebar tab to create second admin
+    await page
+      .getByRole('complementary', { name: /admin sidebar/i })
+      .getByRole('button', { name: /administrators/i })
+      .click();
     await page.getByLabel(/admin full name/i).fill('Priya Nair');
     await page.getByLabel(/admin email/i).fill('priya@e2e.local');
     await page.getByLabel(/admin password/i).fill('AdminPass@2027');
@@ -87,7 +127,6 @@ test.describe('EventPulse End-to-End Flow (Real Backend + Fresh SQLite)', () => 
         .getByRole('status')
     ).toContainText(/admin account created for priya@e2e\.local/i);
 
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '05-admin-console.png') });
     await page.getByRole('button', { name: /account menu/i }).click();
     await page.getByRole('menuitem', { name: /sign out/i }).click();
 
@@ -103,6 +142,12 @@ test.describe('EventPulse End-to-End Flow (Real Backend + Fresh SQLite)', () => 
     await page.getByLabel(/email/i).fill('maya@example.com');
     await page.getByLabel(/^password$/i).fill('Password123!');
     await page.getByRole('button', { name: /sign in/i }).click();
+
+    // Direct navigation to /admin by non-admin must redirect away and keep Admin UI hidden
+    await expect(page.getByRole('heading', { name: /explore upcoming events/i })).toBeVisible();
+    await page.goto('/admin');
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole('heading', { name: /admin console/i })).toHaveCount(0);
 
     const allEventsGrid = page.getByRole('region', { name: /all upcoming events/i });
     await expect(allEventsGrid.getByText('Midnight Jazz Showcase')).toBeVisible();
