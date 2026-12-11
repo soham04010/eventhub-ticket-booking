@@ -2,6 +2,70 @@ import { BookingItem, EventItem, User } from '../types';
 
 const API_BASE = '/api';
 
+export type ErrorDetails = Record<string, unknown> | null;
+
+export class ApiError extends Error {
+  public readonly code: string;
+  public readonly status: number;
+  public readonly details: ErrorDetails;
+
+  constructor(
+    message: string,
+    code: string,
+    status: number,
+    details: ErrorDetails = null
+  ) {
+    super(message);
+    this.name = 'ApiError';
+    this.code = code;
+    this.status = status;
+    this.details = details;
+  }
+}
+
+export function mapErrorCodeToFriendlyMessage(
+  code: string,
+  fallbackMessage: string,
+  details: ErrorDetails = null
+): string {
+  switch (code) {
+    case 'EVENT_CODE_TAKEN':
+      return details?.eventCode
+        ? `Event code "${String(details.eventCode)}" is already in use. Please choose another code.`
+        : 'That event code is already in use. Please choose another code.';
+    case 'EMAIL_TAKEN':
+      return 'An account with this email already exists. Try signing in instead.';
+    case 'INVALID_CREDENTIALS':
+      return 'Incorrect email or password. Please check your credentials and try again.';
+    case 'INSUFFICIENT_SEATS':
+      return typeof details?.available === 'number'
+        ? `Not enough seats available — only ${details.available} seat(s) remain for this event.`
+        : 'Not enough seats remain for the requested ticket count.';
+    case 'EVENT_ALREADY_STARTED':
+      return 'This event has already started, so bookings and cancellations are closed.';
+    case 'BOOKING_ALREADY_CANCELLED':
+      return 'This booking has already been cancelled.';
+    case 'BOOKING_FORBIDDEN':
+      return 'You can only cancel bookings that belong to your own account.';
+    case 'ADMIN_REQUIRED':
+      return 'Administrator permissions are required for this action.';
+    case 'EVENT_NOT_FOUND':
+      return 'The requested event could not be found.';
+    case 'BOOKING_NOT_FOUND':
+      return 'The requested booking could not be found.';
+    case 'RATE_LIMIT_EXCEEDED':
+      return 'Too many requests. Please wait a moment and try again.';
+    case 'ACCOUNT_LOCKED':
+      return typeof details?.retryAfterSeconds === 'number'
+        ? `Too many failed login attempts. Try again in ${details.retryAfterSeconds} seconds.`
+        : 'Too many failed login attempts. Please try again later.';
+    case 'UNAUTHORIZED':
+      return 'Your session has expired or is invalid. Please sign in again.';
+    default:
+      return fallbackMessage;
+  }
+}
+
 export interface EventSearchParams {
   name?: string;
   venue?: string;
@@ -44,7 +108,24 @@ async function requestJson<T>(
 
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(data.error || `Request failed with status ${response.status}`);
+    const errObj = data?.error;
+    if (errObj && typeof errObj === 'object') {
+      const code = typeof errObj.code === 'string' ? errObj.code : 'UNKNOWN_ERROR';
+      const rawMessage =
+        typeof errObj.message === 'string'
+          ? errObj.message
+          : `Request failed with status ${response.status}`;
+      const details: ErrorDetails =
+        errObj.details && typeof errObj.details === 'object' ? errObj.details : null;
+      const friendly = mapErrorCodeToFriendlyMessage(code, rawMessage, details);
+      throw new ApiError(friendly, code, response.status, details);
+    }
+
+    const fallback =
+      typeof errObj === 'string'
+        ? errObj
+        : `Request failed with status ${response.status}`;
+    throw new ApiError(fallback, 'UNKNOWN_ERROR', response.status, null);
   }
 
   return data as T;
