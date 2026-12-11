@@ -20,7 +20,7 @@ test.describe('EventPulse End-to-End Flow (Real Backend + Fresh SQLite)', () => 
     await page.getByRole('button', { name: /create account/i }).click();
     await page.getByLabel(/full name/i).fill('Maya Lin');
     await page.getByLabel(/email/i).fill('maya@example.com');
-    await page.getByLabel(/password/i).fill('Password123!');
+    await page.getByLabel(/^password$/i).fill('Password123!');
     await page.getByRole('button', { name: /^register$/i }).click();
 
     await expect(page.getByRole('heading', { name: /explore upcoming events/i })).toBeVisible();
@@ -32,7 +32,7 @@ test.describe('EventPulse End-to-End Flow (Real Backend + Fresh SQLite)', () => 
 
     // 2. Admin logs in and creates upcoming, sold-out, and near-start events
     await page.getByLabel(/email/i).fill('admin@e2e.local');
-    await page.getByLabel(/password/i).fill('Admin123!');
+    await page.getByLabel(/^password$/i).fill('Admin123!');
     await page.getByRole('button', { name: /sign in/i }).click();
 
     await expect(page.getByRole('button', { name: /admin console/i })).toBeVisible();
@@ -93,7 +93,7 @@ test.describe('EventPulse End-to-End Flow (Real Backend + Fresh SQLite)', () => 
 
     // Verify newly created admin can sign in and access Admin Console
     await page.getByLabel(/email/i).fill('priya@e2e.local');
-    await page.getByLabel(/password/i).fill('AdminPass@2027');
+    await page.getByLabel(/^password$/i).fill('AdminPass@2027');
     await page.getByRole('button', { name: /sign in/i }).click();
     await expect(page.getByRole('button', { name: /admin console/i })).toBeVisible();
     await page.getByRole('button', { name: /account menu/i }).click();
@@ -101,7 +101,7 @@ test.describe('EventPulse End-to-End Flow (Real Backend + Fresh SQLite)', () => 
 
     // 3. Regular user logs in, verifies sold-out button is disabled, searches, and books 2 tickets
     await page.getByLabel(/email/i).fill('maya@example.com');
-    await page.getByLabel(/password/i).fill('Password123!');
+    await page.getByLabel(/^password$/i).fill('Password123!');
     await page.getByRole('button', { name: /sign in/i }).click();
 
     const allEventsGrid = page.getByRole('region', { name: /all upcoming events/i });
@@ -156,6 +156,22 @@ test.describe('EventPulse End-to-End Flow (Real Backend + Fresh SQLite)', () => 
     await expect(
       page.getByRole('tabpanel').getByText('cancelled', { exact: true })
     ).toBeVisible();
+
+    // Sign out, visit protected /bookings route unauthenticated -> redirect back after sign in
+    await page.getByRole('button', { name: /account menu/i }).click();
+    await page.getByRole('menuitem', { name: /sign out/i }).click();
+    await page.goto('/bookings');
+    await expect(page).toHaveURL(/\/login\?redirect=%2Fbookings/);
+    await expect(page.getByText(/sign in to continue to/i)).toBeVisible();
+
+    await page.getByLabel(/email/i).fill('maya@example.com');
+    await page.getByLabel(/^password$/i).fill('Password123!');
+    await page.getByRole('button', { name: /show password/i }).click();
+    await expect(page.getByLabel(/^password$/i)).toHaveAttribute('type', 'text');
+    await page.getByRole('button', { name: /sign in/i }).click();
+
+    await expect(page).toHaveURL(/\/bookings$/);
+    await expect(page.getByRole('heading', { name: /my bookings/i })).toBeVisible();
 
     await page.getByRole('button', { name: /upcoming events/i }).click();
     await expect(page.getByText('10 seats available')).toBeVisible();
