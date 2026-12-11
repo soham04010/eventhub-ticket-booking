@@ -20,6 +20,7 @@ export interface EventSearchFilters {
   minPrice?: number;
   maxPrice?: number;
   includePast?: boolean;
+  hideSoldOut?: boolean;
   nowIso: string;
 }
 
@@ -41,7 +42,7 @@ export interface IEventRepository {
   findById(id: string): EventEntity | null;
   findByEventCode(eventCode: string): EventEntity | null;
   findAll(
-    opts: { includePast: boolean; nowIso: string },
+    opts: { includePast: boolean; hideSoldOut?: boolean; nowIso: string },
     queryOpts?: EventQueryOptions
   ): PaginatedEventsResult;
   search(

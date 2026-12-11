@@ -131,6 +131,7 @@ const OPERATION_METADATA: Record<string, OperationSpec> = {
       { name: 'sortBy', in: 'query', schema: { type: 'string', enum: ['dateTime', 'ticketPrice', 'name', 'seatsAvailable'], default: 'dateTime' } },
       { name: 'sortOrder', in: 'query', schema: { type: 'string', enum: ['asc', 'desc'], default: 'asc' } },
       { name: 'includePast', in: 'query', schema: { type: 'boolean', default: false } },
+      { name: 'hideSoldOut', in: 'query', schema: { type: 'boolean', default: false } },
     ],
     responses: {
       '200': {
@@ -148,11 +149,12 @@ const OPERATION_METADATA: Record<string, OperationSpec> = {
     parameters: [
       { name: 'name', in: 'query', schema: { type: 'string' } },
       { name: 'venue', in: 'query', schema: { type: 'string' } },
-      { name: 'category', in: 'query', schema: { type: 'string' } },
+      { name: 'category', in: 'query', schema: { type: 'string' }, description: 'Single category or comma-separated categories (e.g. concert,sports)' },
       { name: 'startDate', in: 'query', schema: { type: 'string', format: 'date-time' } },
       { name: 'endDate', in: 'query', schema: { type: 'string', format: 'date-time' } },
       { name: 'minPrice', in: 'query', schema: { type: 'number', minimum: 0 } },
       { name: 'maxPrice', in: 'query', schema: { type: 'number', minimum: 0 } },
+      { name: 'hideSoldOut', in: 'query', schema: { type: 'boolean', default: false } },
       { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1, default: 1 } },
       { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 20 } },
       { name: 'sortBy', in: 'query', schema: { type: 'string', enum: ['dateTime', 'ticketPrice', 'name', 'seatsAvailable'], default: 'dateTime' } },

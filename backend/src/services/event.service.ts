@@ -27,6 +27,7 @@ export class EventService {
     return this.eventRepo.findAll(
       {
         includePast: parsed.includePast,
+        hideSoldOut: parsed.hideSoldOut,
         nowIso: this.clock().toISOString(),
       },
       {
@@ -50,6 +51,7 @@ export class EventService {
         minPrice: parsed.minPrice,
         maxPrice: parsed.maxPrice,
         includePast: parsed.includePast,
+        hideSoldOut: parsed.hideSoldOut,
         nowIso: this.clock().toISOString(),
       },
       {

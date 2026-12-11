@@ -46,6 +46,7 @@ export interface PaginationDto {
   sortBy: EventSortField;
   sortOrder: SortOrder;
   includePast: boolean;
+  hideSoldOut: boolean;
 }
 
 export interface SearchEventDto extends PaginationDto {
@@ -230,6 +231,7 @@ export function parseEventListQuery(
     sortBy: rawSortBy as EventSortField,
     sortOrder: rawSortOrder as SortOrder,
     includePast: query.includePast === 'true',
+    hideSoldOut: query.hideSoldOut === 'true',
   };
 }
 

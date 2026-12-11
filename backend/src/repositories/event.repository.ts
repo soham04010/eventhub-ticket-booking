@@ -68,7 +68,7 @@ export class EventRepository implements IEventRepository {
   }
 
   public findAll(
-    opts: { includePast: boolean; nowIso: string },
+    opts: { includePast: boolean; hideSoldOut?: boolean; nowIso: string },
     queryOpts: EventQueryOptions = {
       page: 1,
       limit: 20,
@@ -77,7 +77,11 @@ export class EventRepository implements IEventRepository {
     }
   ): PaginatedEventsResult {
     return this.search(
-      { includePast: opts.includePast, nowIso: opts.nowIso },
+      {
+        includePast: opts.includePast,
+        hideSoldOut: opts.hideSoldOut,
+        nowIso: opts.nowIso,
+      },
       queryOpts
     );
   }
@@ -99,6 +103,10 @@ export class EventRepository implements IEventRepository {
       params.push(filters.nowIso);
     }
 
+    if (filters.hideSoldOut) {
+      conditions.push('seats_available > 0');
+    }
+
     if (filters.name) {
       conditions.push('LOWER(name) LIKE LOWER(?)');
       params.push(`%${filters.name}%`);
@@ -110,8 +118,19 @@ export class EventRepository implements IEventRepository {
     }
 
     if (filters.category) {
-      conditions.push('LOWER(category) = LOWER(?)');
-      params.push(filters.category);
+      const categories = filters.category
+        .split(',')
+        .map((c) => c.trim())
+        .filter(Boolean);
+      if (categories.length === 1) {
+        conditions.push('LOWER(category) = LOWER(?)');
+        params.push(categories[0]);
+      } else if (categories.length > 1) {
+        conditions.push(
+          `LOWER(category) IN (${categories.map(() => 'LOWER(?)').join(', ')})`
+        );
+        params.push(...categories);
+      }
     }
 
     if (filters.startDate) {
