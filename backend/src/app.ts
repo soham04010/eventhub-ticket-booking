@@ -2,14 +2,18 @@ import cors from 'cors';
 import Database from 'better-sqlite3';
 import express, { Express } from 'express';
 import { AuthController } from './controllers/auth.controller';
+import { BookingController } from './controllers/booking.controller';
 import { EventController } from './controllers/event.controller';
 import { createAuthMiddleware, requireAdmin } from './middleware/auth.middleware';
 import { errorHandler } from './middleware/error.middleware';
+import { BookingRepository } from './repositories/booking.repository';
 import { EventRepository } from './repositories/event.repository';
 import { UserRepository } from './repositories/user.repository';
 import { createAuthRouter } from './routes/auth.routes';
+import { createBookingRouter } from './routes/booking.routes';
 import { createEventRouter } from './routes/event.routes';
 import { AuthService } from './services/auth.service';
+import { BookingService } from './services/booking.service';
 import { EventService } from './services/event.service';
 
 export interface AppOptions {
@@ -44,8 +48,16 @@ export function createApp(options: AppOptions): Express {
   const eventService = new EventService(eventRepo);
   const eventController = new EventController(eventService);
 
+  const bookingRepo = new BookingRepository(options.db, eventRepo);
+  const bookingService = new BookingService(bookingRepo);
+  const bookingController = new BookingController(bookingService);
+
   app.use('/api/auth', createAuthRouter(authController, authenticate));
-  app.use('/api/events', createEventRouter(eventController, authenticate, requireAdmin));
+  app.use(
+    '/api/events',
+    createEventRouter(eventController, bookingController, authenticate, requireAdmin)
+  );
+  app.use('/api/bookings', createBookingRouter(bookingController, authenticate));
 
   app.use(errorHandler);
 
