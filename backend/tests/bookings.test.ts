@@ -285,4 +285,85 @@ describe('Bookings & Seat Management API', () => {
       expect(cancelRes.body.error).toMatch(/started|passed/i);
     });
   });
+
+  describe('Concurrency Safety', () => {
+    it('never oversells when 30 concurrent booking requests target an event with 5 seats', async () => {
+      const limitedRes = await request(ctx.app)
+        .post('/api/events')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          eventCode: 'RACE-05',
+          name: 'Intimate Jazz Session',
+          venue: 'Velvet Room',
+          category: 'concert',
+          dateTime: futureIso(5),
+          ticketPrice: 40,
+          seatsAvailable: 5,
+        });
+      const limitedEventId = limitedRes.body.event.id as string;
+
+      const server = ctx.app.listen(0);
+      try {
+        const responses = await Promise.all(
+          Array.from({ length: 30 }, () =>
+            request(server)
+              .post(`/api/events/${limitedEventId}/book`)
+              .set('Authorization', `Bearer ${userToken}`)
+              .send({ tickets: 1 })
+          )
+        );
+
+        const succeeded = responses.filter((r) => r.status === 201);
+        const rejected = responses.filter((r) => r.status === 400);
+
+        expect(succeeded).toHaveLength(5);
+        expect(rejected).toHaveLength(25);
+        for (const r of rejected) {
+          expect(r.body.error).toMatch(/seat/i);
+        }
+
+        const eventRes = await request(server)
+          .get(`/api/events/${limitedEventId}`)
+          .set('Authorization', `Bearer ${userToken}`);
+        expect(eventRes.body.event.seatsAvailable).toBe(0);
+      } finally {
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+      }
+    });
+
+    it('restores seats only once under parallel double-cancel requests', async () => {
+      const bookRes = await request(ctx.app)
+        .post(`/api/events/${upcomingEventId}/book`)
+        .set('Authorization', `Bearer ${userToken}`)
+        .send({ tickets: 4 });
+      const bookingId = bookRes.body.booking.id as string;
+
+      const server = ctx.app.listen(0);
+      try {
+        const cancelResponses = await Promise.all(
+          Array.from({ length: 10 }, () =>
+            request(server)
+              .post(`/api/bookings/${bookingId}/cancel`)
+              .set('Authorization', `Bearer ${userToken}`)
+          )
+        );
+
+        const succeeded = cancelResponses.filter((r) => r.status === 200);
+        const rejected = cancelResponses.filter((r) => r.status === 400);
+
+        expect(succeeded).toHaveLength(1);
+        expect(rejected).toHaveLength(9);
+        for (const r of rejected) {
+          expect(r.body.error).toMatch(/already cancelled/i);
+        }
+
+        const eventRes = await request(server)
+          .get(`/api/events/${upcomingEventId}`)
+          .set('Authorization', `Bearer ${userToken}`);
+        expect(eventRes.body.event.seatsAvailable).toBe(10);
+      } finally {
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+      }
+    });
+  });
 });
