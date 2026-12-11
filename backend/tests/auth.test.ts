@@ -192,4 +192,81 @@ describe('Auth API (/api/auth)', () => {
       expect(res.body.error.code).toBe('USER_NOT_FOUND');
     });
   });
+
+  describe('POST /api/auth/admins (Admin creates another Admin)', () => {
+    it('rejects unauthenticated requests (401) and non-admin users (403 ADMIN_REQUIRED)', async () => {
+      const noAuth = await request(ctx.app).post('/api/auth/admins').send({
+        name: 'New Admin',
+        email: 'newadmin@example.com',
+        password: 'Password123!',
+      });
+      expect(noAuth.status).toBe(401);
+
+      const reg = await request(ctx.app).post('/api/auth/register').send({
+        name: 'Regular User',
+        email: 'user@example.com',
+        password: 'Password123!',
+      });
+      const nonAdmin = await request(ctx.app)
+        .post('/api/auth/admins')
+        .set('Authorization', `Bearer ${reg.body.token}`)
+        .send({
+          name: 'New Admin',
+          email: 'newadmin@example.com',
+          password: 'Password123!',
+        });
+      expect(nonAdmin.status).toBe(403);
+      expect(nonAdmin.body.error.code).toBe('ADMIN_REQUIRED');
+    });
+
+    it('allows an admin to create credentials for another admin who can log in immediately', async () => {
+      const adminReg = await request(ctx.app).post('/api/auth/register').send({
+        name: 'Root Admin',
+        email: 'root@example.com',
+        password: 'Password123!',
+      });
+      ctx.db
+        .prepare("UPDATE users SET role = 'ADMIN' WHERE id = ?")
+        .run(adminReg.body.user.id);
+      const adminLogin = await request(ctx.app).post('/api/auth/login').send({
+        email: 'root@example.com',
+        password: 'Password123!',
+      });
+
+      const createRes = await request(ctx.app)
+        .post('/api/auth/admins')
+        .set('Authorization', `Bearer ${adminLogin.body.token}`)
+        .send({
+          name: 'Ops Admin',
+          email: 'ops@example.com',
+          password: 'OpsPassword123!',
+        });
+
+      expect(createRes.status).toBe(201);
+      expect(createRes.body.user).toMatchObject({
+        name: 'Ops Admin',
+        email: 'ops@example.com',
+        role: 'ADMIN',
+      });
+      expect(createRes.body.user.passwordHash).toBeUndefined();
+
+      const loginNewAdmin = await request(ctx.app).post('/api/auth/login').send({
+        email: 'ops@example.com',
+        password: 'OpsPassword123!',
+      });
+      expect(loginNewAdmin.status).toBe(200);
+      expect(loginNewAdmin.body.user.role).toBe('ADMIN');
+
+      const dup = await request(ctx.app)
+        .post('/api/auth/admins')
+        .set('Authorization', `Bearer ${adminLogin.body.token}`)
+        .send({
+          name: 'Duplicate Admin',
+          email: 'OPS@example.com',
+          password: 'OpsPassword123!',
+        });
+      expect(dup.status).toBe(409);
+      expect(dup.body.error.code).toBe('EMAIL_TAKEN');
+    });
+  });
 });

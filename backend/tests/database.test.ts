@@ -5,6 +5,7 @@ import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createDatabase, initializeSchema } from '../src/db/database';
+import { ensureBootstrapAdmin } from '../src/db/seed';
 
 interface IndexInfoRow {
   name: string;
@@ -30,6 +31,30 @@ describe('Database Migrations & Low-Level Constraints', () => {
   it('rejects in-memory database paths', () => {
     expect(() => createDatabase(':memory:')).toThrow(/persistent/i);
     expect(() => createDatabase('')).toThrow(/persistent/i);
+  });
+
+  it('idempotently ensures fixed bootstrap admin credentials from config', () => {
+    ensureBootstrapAdmin(db, {
+      name: 'Platform Admin',
+      email: 'fixedadmin@example.com',
+      password: 'FixedPassword123!',
+    });
+    ensureBootstrapAdmin(db, {
+      name: 'Platform Admin',
+      email: 'fixedadmin@example.com',
+      password: 'FixedPassword123!',
+    });
+
+    const admins = db
+      .prepare('SELECT id, name, email, role FROM users WHERE email = ?')
+      .all('fixedadmin@example.com') as Array<{
+      id: string;
+      name: string;
+      email: string;
+      role: string;
+    }>;
+    expect(admins).toHaveLength(1);
+    expect(admins[0].role).toBe('ADMIN');
   });
 
   it('tracks applied migrations idempotently and creates search indexes', () => {
