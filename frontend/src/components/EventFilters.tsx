@@ -55,11 +55,11 @@ export function EventFilters({ onSearch, initialValues }: EventFiltersProps) {
       aria-label="Search upcoming events"
       className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 shadow-[var(--shadow-search-dock)] sm:p-6"
     >
-      <div className="mb-4 flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
+      <div className="mb-4 flex flex-col gap-2.5 border-b border-[var(--border-subtle)] pb-3 sm:flex-row sm:items-center sm:justify-between">
         <div
           role="group"
           aria-label="Category"
-          className="flex items-center gap-2 overflow-x-auto pb-1"
+          className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5"
         >
           <button
             type="button"
@@ -87,7 +87,7 @@ export function EventFilters({ onSearch, initialValues }: EventFiltersProps) {
           aria-expanded={mobileExpanded}
           aria-controls="advanced-search-fields"
           onClick={() => setMobileExpanded((prev) => !prev)}
-          className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] md:hidden"
+          className="inline-flex min-h-[36px] shrink-0 items-center justify-center gap-1.5 self-start rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] md:hidden"
         >
           <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
           <span>{mobileExpanded ? 'Fewer filters' : 'More filters'}</span>

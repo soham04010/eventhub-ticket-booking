@@ -100,7 +100,7 @@ export function Navbar({
         </button>
 
         <nav
-          className="order-3 flex w-full items-center gap-1.5 overflow-x-auto border-t border-[var(--border-subtle)] pt-2 sm:order-2 sm:w-auto sm:border-t-0 sm:pt-0"
+          className="no-scrollbar order-3 flex w-full items-center gap-1.5 overflow-x-auto border-t border-[var(--border-subtle)] pt-2 sm:order-2 sm:w-auto sm:border-t-0 sm:pt-0"
           aria-label="Primary Navigation"
         >
           <button
