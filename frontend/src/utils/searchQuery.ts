@@ -167,7 +167,7 @@ export function getActiveFilterChips(params: EventSearchParams): FilterChip[] {
   if (params.minPrice?.trim()) {
     chips.push({
       id: 'minPrice',
-      label: `Min: $${params.minPrice.trim()}`,
+      label: `Min: ₹${params.minPrice.trim()}`,
       ariaLabel: 'Remove min price filter',
       remove: ({ minPrice: _minPrice, ...rest }) => ({ ...rest, page: 1 }),
     });
@@ -176,7 +176,7 @@ export function getActiveFilterChips(params: EventSearchParams): FilterChip[] {
   if (params.maxPrice?.trim()) {
     chips.push({
       id: 'maxPrice',
-      label: `Max: $${params.maxPrice.trim()}`,
+      label: `Max: ₹${params.maxPrice.trim()}`,
       ariaLabel: 'Remove max price filter',
       remove: ({ maxPrice: _maxPrice, ...rest }) => ({ ...rest, page: 1 }),
     });

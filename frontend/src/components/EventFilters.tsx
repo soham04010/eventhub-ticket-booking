@@ -1,5 +1,5 @@
 import { FormEvent, useState } from 'react';
-import { Calendar, DollarSign, MapPin, RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
+import { Calendar, IndianRupee, MapPin, RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
 import { EventSearchParams } from '../api/client';
 import { EVENT_CATEGORIES } from '../utils/format';
 
@@ -174,8 +174,8 @@ export function EventFilters({ onSearch, initialValues }: EventFiltersProps) {
               htmlFor="filter-max-price"
               className="mb-1 flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]"
             >
-              <DollarSign className="h-3.5 w-3.5 text-[var(--color-brand-700)]" aria-hidden="true" />
-              <span>Max Price ($)</span>
+              <IndianRupee className="h-3.5 w-3.5 text-[var(--color-brand-700)]" aria-hidden="true" />
+              <span>Max Price (₹)</span>
             </label>
             <input
               id="filter-max-price"

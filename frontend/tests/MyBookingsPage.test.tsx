@@ -135,8 +135,9 @@ describe('MyBookingsPage', () => {
     // Switch to Cancelled tab -> shows grey Cancelled badge, NO Cancel button
     await user.click(cancelledTab);
     expect(cancelledTab).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByText('Cancelled Conf')).toBeInTheDocument();
-    const cancelledBadge = screen.getByText(/^cancelled$/i);
+    const cancelledPanel = screen.getByRole('tabpanel');
+    expect(within(cancelledPanel).getByText('Cancelled Conf')).toBeInTheDocument();
+    const cancelledBadge = within(cancelledPanel).getByText(/^cancelled$/i);
     expect(cancelledBadge.className).toContain('slate');
     expect(screen.queryByRole('button', { name: /cancel booking/i })).not.toBeInTheDocument();
   });

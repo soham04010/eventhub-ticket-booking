@@ -473,6 +473,16 @@ export function App() {
     }
   };
 
+  const handleCreateAdmin = async (payload: {
+    name: string;
+    email: string;
+    password: string;
+  }) => {
+    if (!token) return;
+    const { user: createdAdmin } = await apiClient.createAdmin(token, payload);
+    showToast('success', `Admin account created for ${createdAdmin.email}.`);
+  };
+
   if (!token || !user) {
     return (
       <AuthPage
@@ -610,6 +620,7 @@ export function App() {
               onUpdateEvent={handleUpdateEvent}
               onDeleteEvent={handleDeleteEvent}
               onAddSeats={handleAddSeats}
+              onCreateAdmin={handleCreateAdmin}
             />
           </div>
         )}

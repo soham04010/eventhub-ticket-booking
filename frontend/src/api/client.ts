@@ -280,4 +280,18 @@ export const apiClient = {
       token
     );
   },
+
+  createAdmin(
+    token: string,
+    payload: { name: string; email: string; password: string }
+  ) {
+    return requestJson<{ user: User }>(
+      '/auth/admins',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+      token
+    );
+  },
 };

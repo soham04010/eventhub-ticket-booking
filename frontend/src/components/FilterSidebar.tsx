@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Calendar, MapPin, RotateCcw, SlidersHorizontal, X } from 'lucide-react';
+import { Calendar, MapPin, RotateCcw, Search, SlidersHorizontal, X } from 'lucide-react';
 import { EventSearchParams } from '../api/client';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import { EVENT_CATEGORIES } from '../utils/format';
@@ -7,8 +7,10 @@ import { parseCategories } from '../utils/searchQuery';
 
 interface FilterSidebarProps {
   params: EventSearchParams;
+  nameValue: string;
   venueValue: string;
   maxPriceValue: string;
+  onNameChange: (value: string) => void;
   onToggleCategory: (category: string) => void;
   onVenueChange: (value: string) => void;
   onMaxPriceChange: (value: string) => void;
@@ -20,10 +22,14 @@ interface FilterSidebarProps {
   onCloseMobile: () => void;
 }
 
+const MAX_INR_SLIDER = 10000;
+
 function FilterFields({
   params,
+  nameValue,
   venueValue,
   maxPriceValue,
+  onNameChange,
   onToggleCategory,
   onVenueChange,
   onMaxPriceChange,
@@ -36,8 +42,8 @@ function FilterFields({
   const selectedCategories = parseCategories(params.category);
   const sliderNumeric =
     maxPriceValue !== '' && Number.isFinite(Number(maxPriceValue))
-      ? Math.min(500, Math.max(0, Number(maxPriceValue)))
-      : 500;
+      ? Math.min(MAX_INR_SLIDER, Math.max(0, Number(maxPriceValue)))
+      : MAX_INR_SLIDER;
 
   const inputClass =
     'min-h-[42px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--color-brand-600)]';
@@ -62,6 +68,25 @@ function FilterFields({
           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
           Clear all
         </button>
+      </div>
+
+      {/* Keyword / Event Name */}
+      <div>
+        <label
+          htmlFor={`${idPrefix}-name`}
+          className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]"
+        >
+          <Search className="h-3.5 w-3.5 text-[var(--color-brand-600)]" aria-hidden="true" />
+          Event Name
+        </label>
+        <input
+          id={`${idPrefix}-name`}
+          type="text"
+          value={nameValue}
+          onChange={(e) => onNameChange(e.target.value)}
+          placeholder="Search by event name..."
+          className={inputClass}
+        />
       </div>
 
       {/* Category Checkboxes */}
@@ -100,26 +125,28 @@ function FilterFields({
             htmlFor={`${idPrefix}-max-price`}
             className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]"
           >
-            Max Price
+            Max Price (₹)
           </label>
           <span className="font-display text-sm font-bold tabular-nums text-[var(--text-primary)]">
-            {maxPriceValue !== '' ? `Up to $${maxPriceValue}` : 'Any price'}
+            {maxPriceValue !== '' && Number(maxPriceValue) < MAX_INR_SLIDER
+              ? `Up to ₹${Number(maxPriceValue).toLocaleString('en-IN')}`
+              : 'Any price'}
           </span>
         </div>
         <input
           id={`${idPrefix}-max-price`}
           type="range"
           min={0}
-          max={500}
-          step={10}
+          max={MAX_INR_SLIDER}
+          step={100}
           value={sliderNumeric}
           onChange={(e) => onMaxPriceChange(e.target.value)}
           className="w-full cursor-pointer accent-[var(--color-cta)]"
         />
         <div className="flex justify-between text-[11px] font-medium text-[var(--text-muted)]">
-          <span>$0</span>
-          <span>$250</span>
-          <span>$500+</span>
+          <span>₹0</span>
+          <span>₹5,000</span>
+          <span>₹10,000+</span>
         </div>
       </div>
 

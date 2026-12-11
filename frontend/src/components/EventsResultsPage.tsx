@@ -53,9 +53,11 @@ export function EventsResultsPage({
 }: EventsResultsPageProps) {
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
+  const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [venueDraft, setVenueDraft] = useState<string | null>(null);
   const [maxPriceDraft, setMaxPriceDraft] = useState<string | null>(null);
 
+  const nameTimerRef = useRef<number | null>(null);
   const venueTimerRef = useRef<number | null>(null);
   const priceTimerRef = useRef<number | null>(null);
   const latestParamsRef = useRef(params);
@@ -66,6 +68,7 @@ export function EventsResultsPage({
 
   useEffect(() => {
     return () => {
+      if (nameTimerRef.current !== null) window.clearTimeout(nameTimerRef.current);
       if (venueTimerRef.current !== null) window.clearTimeout(venueTimerRef.current);
       if (priceTimerRef.current !== null) window.clearTimeout(priceTimerRef.current);
     };
@@ -86,6 +89,23 @@ export function EventsResultsPage({
       delete next.category;
     }
     onParamsChange(next);
+  };
+
+  const handleNameChange = (val: string) => {
+    setNameDraft(val);
+    if (nameTimerRef.current !== null) {
+      window.clearTimeout(nameTimerRef.current);
+    }
+    nameTimerRef.current = window.setTimeout(() => {
+      const next: EventSearchParams = { ...latestParamsRef.current, page: 1 };
+      if (val.trim()) {
+        next.name = val.trim();
+      } else {
+        delete next.name;
+      }
+      setNameDraft(null);
+      onParamsChange(next);
+    }, 200);
   };
 
   const handleVenueChange = (val: string) => {
@@ -112,7 +132,7 @@ export function EventsResultsPage({
     }
     priceTimerRef.current = window.setTimeout(() => {
       const next: EventSearchParams = { ...latestParamsRef.current, page: 1 };
-      if (val !== '' && Number(val) < 500) {
+      if (val !== '' && Number(val) < 10000) {
         next.maxPrice = val;
       } else {
         delete next.maxPrice;
@@ -123,21 +143,26 @@ export function EventsResultsPage({
   };
 
   const handleClearAll = () => {
+    if (nameTimerRef.current !== null) window.clearTimeout(nameTimerRef.current);
     if (venueTimerRef.current !== null) window.clearTimeout(venueTimerRef.current);
     if (priceTimerRef.current !== null) window.clearTimeout(priceTimerRef.current);
+    setNameDraft(null);
     setVenueDraft(null);
     setMaxPriceDraft(null);
     onParamsChange({});
   };
 
   const handleRemoveChip = (removeFn: (p: EventSearchParams) => EventSearchParams) => {
+    if (nameTimerRef.current !== null) window.clearTimeout(nameTimerRef.current);
     if (venueTimerRef.current !== null) window.clearTimeout(venueTimerRef.current);
     if (priceTimerRef.current !== null) window.clearTimeout(priceTimerRef.current);
+    setNameDraft(null);
     setVenueDraft(null);
     setMaxPriceDraft(null);
     onParamsChange(removeFn(params));
   };
 
+  const displayName = nameDraft !== null ? nameDraft : (params.name ?? '');
   const displayVenue = venueDraft !== null ? venueDraft : (params.venue ?? '');
   const displayMaxPrice =
     maxPriceDraft !== null ? maxPriceDraft : (params.maxPrice ?? '');
@@ -238,8 +263,10 @@ export function EventsResultsPage({
       <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
         <FilterSidebar
           params={params}
+          nameValue={displayName}
           venueValue={displayVenue}
           maxPriceValue={displayMaxPrice}
+          onNameChange={handleNameChange}
           onToggleCategory={handleToggleCategory}
           onVenueChange={handleVenueChange}
           onMaxPriceChange={handleMaxPriceChange}

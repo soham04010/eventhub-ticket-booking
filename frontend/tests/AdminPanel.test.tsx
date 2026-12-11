@@ -104,7 +104,7 @@ describe('AdminPanel', () => {
     );
 
     expect(screen.getByLabelText(/ticket price \(₹\)/i)).toBeInTheDocument();
-    expect(screen.getByText('₹120.00')).toBeInTheDocument();
+    expect(screen.getByText(/₹120\.00/)).toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/admin full name/i), 'Priya Nair');
     await user.type(screen.getByLabelText(/admin email/i), 'priya@passharbor.com');

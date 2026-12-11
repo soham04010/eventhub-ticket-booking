@@ -1,5 +1,5 @@
 import { FormEvent, useState } from 'react';
-import { Pencil, Plus, PlusCircle, Trash2 } from 'lucide-react';
+import { Pencil, Plus, PlusCircle, ShieldPlus, Trash2 } from 'lucide-react';
 import { EventFormPayload } from '../api/client';
 import { EventItem } from '../types';
 import {
@@ -16,6 +16,11 @@ interface AdminPanelProps {
   onUpdateEvent: (id: string, payload: Partial<EventFormPayload>) => Promise<void>;
   onDeleteEvent: (id: string) => Promise<void>;
   onAddSeats: (eventId: string, seats: number) => Promise<void>;
+  onCreateAdmin?: (payload: {
+    name: string;
+    email: string;
+    password: string;
+  }) => Promise<void>;
 }
 
 export function AdminPanel({
@@ -24,6 +29,7 @@ export function AdminPanel({
   onUpdateEvent,
   onDeleteEvent,
   onAddSeats,
+  onCreateAdmin,
 }: AdminPanelProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [eventCode, setEventCode] = useState('');
@@ -38,6 +44,37 @@ export function AdminPanel({
   const [formError, setFormError] = useState<string | null>(null);
   const [customSeats, setCustomSeats] = useState<Record<string, string>>({});
   const [pendingDelete, setPendingDelete] = useState<EventItem | null>(null);
+  const [newAdminName, setNewAdminName] = useState('');
+  const [newAdminEmail, setNewAdminEmail] = useState('');
+  const [newAdminPassword, setNewAdminPassword] = useState('');
+  const [adminCreating, setAdminCreating] = useState(false);
+  const [adminFormError, setAdminFormError] = useState<string | null>(null);
+  const [adminCreatedMsg, setAdminCreatedMsg] = useState<string | null>(null);
+
+  const handleCreateAdminSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!onCreateAdmin) return;
+    setAdminFormError(null);
+    setAdminCreatedMsg(null);
+    setAdminCreating(true);
+    try {
+      await onCreateAdmin({
+        name: newAdminName.trim(),
+        email: newAdminEmail.trim(),
+        password: newAdminPassword,
+      });
+      setAdminCreatedMsg(`Admin account created for ${newAdminEmail.trim()}.`);
+      setNewAdminName('');
+      setNewAdminEmail('');
+      setNewAdminPassword('');
+    } catch (err) {
+      setAdminFormError(
+        err instanceof Error ? err.message : 'Unable to create admin account'
+      );
+    } finally {
+      setAdminCreating(false);
+    }
+  };
 
   const resetForm = () => {
     setEditingId(null);
@@ -257,7 +294,7 @@ export function AdminPanel({
                 htmlFor="admin-price"
                 className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]"
               >
-                Ticket Price ($)
+                Ticket Price (₹)
               </label>
               <input
                 id="admin-price"
@@ -440,6 +477,122 @@ export function AdminPanel({
           })}
         </div>
       </div>
+
+      {onCreateAdmin && (
+        <form
+          onSubmit={handleCreateAdminSubmit}
+          aria-labelledby="create-admin-heading"
+          className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-6 shadow-[var(--shadow-card)]"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2
+                id="create-admin-heading"
+                className="flex items-center gap-2 font-display text-lg font-bold text-[var(--text-primary)]"
+              >
+                <ShieldPlus className="h-5 w-5 text-[var(--color-brand-600)]" aria-hidden="true" />
+                Create Admin Account
+              </h2>
+              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                Provision credentials for an additional administrator to manage events and capacity.
+              </p>
+            </div>
+          </div>
+
+          {adminFormError && (
+            <div
+              role="alert"
+              className="rounded-xl border px-3 py-2 text-xs font-medium"
+              style={{
+                backgroundColor: 'var(--danger-bg)',
+                borderColor: 'var(--danger-border)',
+                color: 'var(--danger-text)',
+              }}
+            >
+              {adminFormError}
+            </div>
+          )}
+
+          {adminCreatedMsg && (
+            <div
+              role="status"
+              className="rounded-xl border px-3 py-2 text-xs font-medium"
+              style={{
+                backgroundColor: 'var(--success-bg)',
+                borderColor: 'var(--success-border)',
+                color: 'var(--success-text)',
+              }}
+            >
+              {adminCreatedMsg}
+            </div>
+          )}
+
+          <div className="grid gap-4 md:grid-cols-4 md:items-end">
+            <div>
+              <label
+                htmlFor="new-admin-name"
+                className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]"
+              >
+                Admin Full Name
+              </label>
+              <input
+                id="new-admin-name"
+                type="text"
+                required
+                value={newAdminName}
+                onChange={(e) => setNewAdminName(e.target.value)}
+                placeholder="Priya Nair"
+                className={inputClass}
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="new-admin-email"
+                className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]"
+              >
+                Admin Email
+              </label>
+              <input
+                id="new-admin-email"
+                type="email"
+                required
+                value={newAdminEmail}
+                onChange={(e) => setNewAdminEmail(e.target.value)}
+                placeholder="priya@passharbor.com"
+                className={inputClass}
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="new-admin-password"
+                className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]"
+              >
+                Admin Password
+              </label>
+              <input
+                id="new-admin-password"
+                type="password"
+                required
+                minLength={6}
+                value={newAdminPassword}
+                onChange={(e) => setNewAdminPassword(e.target.value)}
+                placeholder="Minimum 6 characters"
+                className={inputClass}
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={adminCreating}
+              className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[var(--color-brand-800)] px-5 py-2.5 font-display text-sm font-bold text-white transition hover:bg-[var(--color-brand-700)] disabled:opacity-50"
+            >
+              {adminCreating ? 'Creating...' : 'Create Admin'}
+            </button>
+          </div>
+        </form>
+      )}
 
       <ConfirmDialog
         isOpen={Boolean(pendingDelete)}
