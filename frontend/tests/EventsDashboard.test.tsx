@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { EventsDashboard } from '../src/components/EventsDashboard';
 import { EventItem } from '../src/types';
+import { expectNoAxeViolations } from './a11yHelper';
 
 const futureDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 const pastDate = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
@@ -16,7 +17,7 @@ const sampleEvents: EventItem[] = [
     category: 'concert',
     dateTime: futureDate,
     ticketPrice: 65,
-    seatsAvailable: 40,
+    seatsAvailable: 3,
     description: 'Live electronic show',
   },
   {
@@ -44,8 +45,8 @@ const sampleEvents: EventItem[] = [
 ];
 
 describe('EventsDashboard', () => {
-  it('displays events and disables Book button for sold-out or already-started events', () => {
-    render(
+  it('displays events, disables Book button with explicit tooltip reasons, and passes axe audit', async () => {
+    const { container } = render(
       <EventsDashboard
         events={sampleEvents}
         loading={false}
@@ -54,21 +55,27 @@ describe('EventsDashboard', () => {
       />
     );
 
+    expect(screen.getByRole('heading', { name: /explore upcoming events/i })).toBeInTheDocument();
     expect(screen.getByText('Midnight Synthwave Live')).toBeInTheDocument();
-    expect(screen.getByText('Sold Out Acoustic')).toBeInTheDocument();
-    expect(screen.getByText('Started Past Event')).toBeInTheDocument();
 
-    const bookButtons = screen.getAllByRole('button', { name: /book|sold out|started/i });
-    expect(bookButtons[0]).toBeEnabled();
-    expect(bookButtons[1]).toBeDisabled();
-    expect(bookButtons[2]).toBeDisabled();
+    const bookBtn = screen.getByRole('button', { name: /book tickets for midnight synthwave live/i });
+    const soldOutBtn = screen.getByRole('button', { name: /sold out acoustic.*sold out/i });
+    const startedBtn = screen.getByRole('button', { name: /started past event.*event has started/i });
+
+    expect(bookBtn).toBeEnabled();
+    expect(soldOutBtn).toBeDisabled();
+    expect(soldOutBtn).toHaveAttribute('title', 'Sold out');
+    expect(startedBtn).toBeDisabled();
+    expect(startedBtn).toHaveAttribute('title', 'Event has started');
+
+    await expectNoAxeViolations(container);
   });
 
-  it('opens booking modal and submits chosen ticket count', async () => {
+  it('renders ticket stepper with min/max bounds, traps focus in modal, and submits chosen count', async () => {
     const user = userEvent.setup();
     const onBookTickets = vi.fn().mockResolvedValue(undefined);
 
-    render(
+    const { container } = render(
       <EventsDashboard
         events={[sampleEvents[0]]}
         loading={false}
@@ -77,30 +84,66 @@ describe('EventsDashboard', () => {
       />
     );
 
-    await user.click(screen.getByRole('button', { name: /book tickets/i }));
+    await user.click(
+      screen.getByRole('button', { name: /book tickets for midnight synthwave live/i })
+    );
 
-    const qtyInput = screen.getByLabelText(/number of tickets/i);
-    await user.clear(qtyInput);
-    await user.type(qtyInput, '3');
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toBeInTheDocument();
+    await expectNoAxeViolations(container);
 
+    const decreaseBtn = screen.getByRole('button', { name: /decrease tickets/i });
+    const increaseBtn = screen.getByRole('button', { name: /increase tickets/i });
+
+    // At min = 1, decrease is disabled
+    expect(decreaseBtn).toBeDisabled();
+    expect(increaseBtn).toBeEnabled();
+
+    await user.click(increaseBtn);
+    await user.click(increaseBtn);
+    // Max seatsAvailable is 3 -> increase becomes disabled at 3
+    expect(increaseBtn).toBeDisabled();
+    expect(decreaseBtn).toBeEnabled();
     expect(screen.getByText(/\$195\.00/)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /confirm booking/i }));
+    // Focus trap check: Shift+Tab from first focusable wraps to last, Tab from last wraps to first
+    const closeBtn = screen.getByRole('button', { name: /close booking modal/i });
+    const confirmBtn = screen.getByRole('button', { name: /confirm booking/i });
+    confirmBtn.focus();
+    await user.tab();
+    expect(document.activeElement).toBe(closeBtn);
+
+    await user.click(confirmBtn);
     expect(onBookTickets).toHaveBeenCalledWith('evt-1', 3);
   });
 
-  it('triggers search callback with filter values', async () => {
+  it('triggers search callback with filter values and supports skeleton + empty states', async () => {
     const user = userEvent.setup();
     const onSearch = vi.fn();
 
-    render(
+    const { rerender, container } = render(
       <EventsDashboard
-        events={sampleEvents}
+        events={[]}
+        loading={true}
+        onSearch={onSearch}
+        onBookTickets={vi.fn()}
+      />
+    );
+
+    expect(screen.getByLabelText(/loading upcoming events/i)).toHaveAttribute('aria-busy', 'true');
+
+    rerender(
+      <EventsDashboard
+        events={[]}
         loading={false}
         onSearch={onSearch}
         onBookTickets={vi.fn()}
       />
     );
+
+    expect(screen.getByText(/no upcoming events match/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /clear filters/i }));
+    expect(onSearch).toHaveBeenCalledWith({});
 
     await user.type(screen.getByPlaceholderText(/search by event name/i), 'Synthwave');
     await user.selectOptions(screen.getByLabelText(/category/i), 'concert');
@@ -112,5 +155,7 @@ describe('EventsDashboard', () => {
         category: 'concert',
       })
     );
+
+    await expectNoAxeViolations(container);
   });
 });

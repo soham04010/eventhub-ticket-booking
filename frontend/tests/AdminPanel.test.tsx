@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { AdminPanel } from '../src/components/AdminPanel';
 import { EventItem } from '../src/types';
+import { expectNoAxeViolations } from './a11yHelper';
 
 const futureDate = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString();
 
@@ -21,14 +22,14 @@ const adminEvents: EventItem[] = [
 ];
 
 describe('AdminPanel', () => {
-  it('submits new event creation, adds seats, and deletes events', async () => {
+  it('supports creating, editing, adding seats, confirmed deletion, and passes axe audit', async () => {
     const user = userEvent.setup();
     const onCreate = vi.fn().mockResolvedValue(undefined);
     const onUpdate = vi.fn().mockResolvedValue(undefined);
     const onDelete = vi.fn().mockResolvedValue(undefined);
     const onAddSeats = vi.fn().mockResolvedValue(undefined);
 
-    render(
+    const { container } = render(
       <AdminPanel
         events={adminEvents}
         onCreateEvent={onCreate}
@@ -37,6 +38,9 @@ describe('AdminPanel', () => {
         onAddSeats={onAddSeats}
       />
     );
+
+    expect(screen.getByRole('heading', { name: /admin console/i })).toBeInTheDocument();
+    await expectNoAxeViolations(container);
 
     await user.type(screen.getByLabelText(/event code/i), 'NEW-99');
     await user.type(screen.getByLabelText(/event name/i), 'New Festival');
@@ -60,10 +64,27 @@ describe('AdminPanel', () => {
       })
     );
 
-    await user.click(screen.getByRole('button', { name: /\+25 seats/i }));
+    // Edit existing event
+    await user.click(screen.getByRole('button', { name: /edit tech summit/i }));
+    const nameInput = screen.getByLabelText(/event name/i);
+    await user.clear(nameInput);
+    await user.type(nameInput, 'Tech Summit Pro');
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+    expect(onUpdate).toHaveBeenCalledWith(
+      'evt-1',
+      expect.objectContaining({ name: 'Tech Summit Pro' })
+    );
+
+    // Add seats
+    await user.click(screen.getByRole('button', { name: /\+25 seats for tech summit/i }));
     expect(onAddSeats).toHaveBeenCalledWith('evt-1', 25);
 
-    await user.click(screen.getByRole('button', { name: /delete/i }));
+    // Delete requires confirm dialog
+    await user.click(screen.getByRole('button', { name: /delete tech summit/i }));
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    expect(onDelete).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: /confirm delete/i }));
     expect(onDelete).toHaveBeenCalledWith('evt-1');
   });
 });
