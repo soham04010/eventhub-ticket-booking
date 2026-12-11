@@ -77,7 +77,25 @@ test.describe('EventPulse End-to-End Flow (Real Backend + Fresh SQLite)', () => 
     await page.getByRole('button', { name: /create event/i }).click();
     await expect(page.getByText('Boundary Start Concert')).toBeVisible();
 
+    await page.getByLabel(/admin full name/i).fill('Priya Nair');
+    await page.getByLabel(/admin email/i).fill('priya@e2e.local');
+    await page.getByLabel(/admin password/i).fill('AdminPass@2027');
+    await page.getByRole('button', { name: /create admin/i }).click();
+    await expect(
+      page
+        .getByRole('region', { name: /admin console/i })
+        .getByRole('status')
+    ).toContainText(/admin account created for priya@e2e\.local/i);
+
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '05-admin-console.png') });
+    await page.getByRole('button', { name: /account menu/i }).click();
+    await page.getByRole('menuitem', { name: /sign out/i }).click();
+
+    // Verify newly created admin can sign in and access Admin Console
+    await page.getByLabel(/email/i).fill('priya@e2e.local');
+    await page.getByLabel(/password/i).fill('AdminPass@2027');
+    await page.getByRole('button', { name: /sign in/i }).click();
+    await expect(page.getByRole('button', { name: /admin console/i })).toBeVisible();
     await page.getByRole('button', { name: /account menu/i }).click();
     await page.getByRole('menuitem', { name: /sign out/i }).click();
 
@@ -114,7 +132,7 @@ test.describe('EventPulse End-to-End Flow (Real Backend + Fresh SQLite)', () => 
       .click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.getByRole('button', { name: /increase tickets/i }).click();
-    await expect(page.getByText('$150.00')).toBeVisible();
+    await expect(page.getByText('₹150.00')).toBeVisible();
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '03-booking-modal.png') });
 
     await page.getByRole('button', { name: /confirm booking/i }).click();
@@ -129,9 +147,15 @@ test.describe('EventPulse End-to-End Flow (Real Backend + Fresh SQLite)', () => 
 
     await page.getByRole('button', { name: /cancel booking/i }).click();
     await expect(page.getByRole('alertdialog')).toBeVisible();
+    await expect(
+      page.getByRole('alertdialog').getByText(/returned to the event's available seats/i)
+    ).toBeVisible();
     await page.getByRole('button', { name: /confirm cancel/i }).click();
 
-    await expect(page.getByText('cancelled', { exact: true })).toBeVisible();
+    await page.getByRole('tab', { name: /cancelled/i }).click();
+    await expect(
+      page.getByRole('tabpanel').getByText('cancelled', { exact: true })
+    ).toBeVisible();
 
     await page.getByRole('button', { name: /upcoming events/i }).click();
     await expect(page.getByText('10 seats available')).toBeVisible();
