@@ -13,7 +13,7 @@ export class BookingController {
     try {
       const result = this.bookingService.bookTickets({
         userId: req.user!.userId,
-        eventId: req.params.id,
+        eventId: String(req.params.id),
         tickets: req.body?.tickets,
       });
       res.status(201).json(result);
@@ -29,7 +29,7 @@ export class BookingController {
   ): void => {
     try {
       const event = this.bookingService.addSeats({
-        eventId: req.params.id,
+        eventId: String(req.params.id),
         seats: req.body?.seats,
       });
       res.status(200).json({ event });
@@ -58,7 +58,7 @@ export class BookingController {
   ): void => {
     try {
       const result = this.bookingService.cancelBooking({
-        bookingId: req.params.id,
+        bookingId: String(req.params.id),
         userId: req.user!.userId,
       });
       res.status(200).json(result);

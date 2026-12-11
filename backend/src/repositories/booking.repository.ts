@@ -80,6 +80,20 @@ export class BookingRepository {
     }));
   }
 
+  private requireExistingEvent(eventId: string): EventEntity {
+    const event = this.eventRepo.findById(eventId);
+    if (!event) {
+      throw new NotFoundError('Event not found');
+    }
+    return event;
+  }
+
+  private assertEventUpcoming(event: EventEntity, errorMessage: string): void {
+    if (new Date(event.dateTime).getTime() <= Date.now()) {
+      throw new BadRequestError(errorMessage);
+    }
+  }
+
   public createBookingAtomic(params: {
     bookingId: string;
     userId: string;
@@ -88,16 +102,11 @@ export class BookingRepository {
     nowIso: string;
   }): { booking: BookingEntity; event: EventEntity } {
     const tx = this.db.transaction(() => {
-      const event = this.eventRepo.findById(params.eventId);
-      if (!event) {
-        throw new NotFoundError('Event not found');
-      }
-
-      if (new Date(event.dateTime).getTime() <= Date.now()) {
-        throw new BadRequestError(
-          'Cannot book tickets for an event that has already started or passed'
-        );
-      }
+      const event = this.requireExistingEvent(params.eventId);
+      this.assertEventUpcoming(
+        event,
+        'Cannot book tickets for an event that has already started or passed'
+      );
 
       if (params.tickets > event.seatsAvailable) {
         throw new BadRequestError(
@@ -172,16 +181,11 @@ export class BookingRepository {
         throw new BadRequestError('Booking is already cancelled');
       }
 
-      const event = this.eventRepo.findById(row.event_id);
-      if (!event) {
-        throw new NotFoundError('Associated event not found');
-      }
-
-      if (new Date(event.dateTime).getTime() <= Date.now()) {
-        throw new BadRequestError(
-          'Cannot cancel a booking after the event has already started'
-        );
-      }
+      const event = this.requireExistingEvent(row.event_id);
+      this.assertEventUpcoming(
+        event,
+        'Cannot cancel a booking after the event has already started'
+      );
 
       this.db
         .prepare('UPDATE bookings SET status = ? WHERE id = ?')
@@ -209,10 +213,7 @@ export class BookingRepository {
 
   public addSeatsAtomic(eventId: string, seats: number, nowIso: string): EventEntity {
     const tx = this.db.transaction(() => {
-      const existing = this.eventRepo.findById(eventId);
-      if (!existing) {
-        throw new NotFoundError('Event not found');
-      }
+      this.requireExistingEvent(eventId);
 
       this.db
         .prepare(
@@ -222,7 +223,7 @@ export class BookingRepository {
         )
         .run(seats, nowIso, eventId);
 
-      return this.eventRepo.findById(eventId)!;
+      return this.requireExistingEvent(eventId);
     });
 
     return tx();
