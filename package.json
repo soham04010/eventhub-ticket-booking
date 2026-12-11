@@ -9,7 +9,11 @@
     "dev:frontend": "npm --prefix frontend run dev",
     "test:backend": "npm --prefix backend test",
     "test:frontend": "npm --prefix frontend test",
+    "test:e2e": "playwright test",
     "test": "npm --prefix backend test && npm --prefix frontend test",
     "seed": "npm --prefix backend run seed"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0"
   }
 }

@@ -11,3 +11,5 @@ coverage/
 *.bundle
 *.tsbuildinfo
 tmp/
+test-results/
+playwright-report/

@@ -1,0 +1,140 @@
+import { expect, test } from '@playwright/test';
+import path from 'path';
+
+const SCREENSHOT_DIR = path.resolve(process.cwd(), 'docs', 'screenshots');
+
+function toLocalDateTimeInput(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+test.describe('EventPulse End-to-End Flow (Real Backend + Fresh SQLite)', () => {
+  test('full lifecycle: register, non-admin guard, admin creates events, search, book 2 tickets, cancel, sold-out & past disabled', async ({
+    page,
+  }) => {
+    // 1. Register a new standard user
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: /welcome back/i })).toBeVisible();
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '01-auth-login.png') });
+
+    await page.getByRole('button', { name: /create account/i }).click();
+    await page.getByLabel(/full name/i).fill('Maya Lin');
+    await page.getByLabel(/email/i).fill('maya@example.com');
+    await page.getByLabel(/password/i).fill('Password123!');
+    await page.getByRole('button', { name: /^register$/i }).click();
+
+    await expect(page.getByRole('heading', { name: /explore upcoming events/i })).toBeVisible();
+
+    // Non-admin user must NOT see Admin Console
+    await expect(page.getByRole('button', { name: /admin console/i })).toHaveCount(0);
+    await page.getByRole('button', { name: /sign out/i }).click();
+
+    // 2. Admin logs in and creates upcoming, sold-out, and near-start events
+    await page.getByLabel(/email/i).fill('admin@e2e.local');
+    await page.getByLabel(/password/i).fill('Admin123!');
+    await page.getByRole('button', { name: /sign in/i }).click();
+
+    await expect(page.getByRole('button', { name: /admin console/i })).toBeVisible();
+    await page.getByRole('button', { name: /admin console/i }).click();
+    await expect(page.getByRole('heading', { name: /admin console/i })).toBeVisible();
+
+    const future7Days = toLocalDateTimeInput(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000));
+    const future10Days = toLocalDateTimeInput(new Date(Date.now() + 10 * 24 * 60 * 60 * 1000));
+    const future2Hours = toLocalDateTimeInput(new Date(Date.now() + 2 * 60 * 60 * 1000));
+
+    // Event 1: Bookable concert
+    await page.getByLabel(/event code/i).fill('CON-E2E-01');
+    await page.getByLabel(/event name/i).fill('Midnight Jazz Showcase');
+    await page.getByLabel(/venue/i).fill('Skyline Hall');
+    await page.getByLabel(/category/i).selectOption('concert');
+    await page.getByLabel(/date & time/i).fill(future7Days);
+    await page.getByLabel(/ticket price/i).fill('75');
+    await page.getByLabel(/seats available/i).fill('10');
+    await page.getByLabel(/description/i).fill('Live quartet performance under the skyline.');
+    await page.getByRole('button', { name: /create event/i }).click();
+    await expect(page.getByText('Midnight Jazz Showcase')).toBeVisible();
+
+    // Event 2: Sold-out event
+    await page.getByLabel(/event code/i).fill('SOL-E2E-02');
+    await page.getByLabel(/event name/i).fill('Sold Out Gala');
+    await page.getByLabel(/venue/i).fill('Grand Theatre');
+    await page.getByLabel(/category/i).selectOption('theatre');
+    await page.getByLabel(/date & time/i).fill(future10Days);
+    await page.getByLabel(/ticket price/i).fill('120');
+    await page.getByLabel(/seats available/i).fill('0');
+    await page.getByRole('button', { name: /create event/i }).click();
+    await expect(page.getByText('Sold Out Gala')).toBeVisible();
+
+    // Event 3: Event starting in 2 hours (for past-event disabled check)
+    await page.getByLabel(/event code/i).fill('PST-E2E-03');
+    await page.getByLabel(/event name/i).fill('Boundary Start Concert');
+    await page.getByLabel(/venue/i).fill('Clock Arena');
+    await page.getByLabel(/category/i).selectOption('concert');
+    await page.getByLabel(/date & time/i).fill(future2Hours);
+    await page.getByLabel(/ticket price/i).fill('50');
+    await page.getByLabel(/seats available/i).fill('15');
+    await page.getByRole('button', { name: /create event/i }).click();
+    await expect(page.getByText('Boundary Start Concert')).toBeVisible();
+
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '05-admin-console.png') });
+    await page.getByRole('button', { name: /sign out/i }).click();
+
+    // 3. Regular user logs in, verifies sold-out button is disabled, searches, and books 2 tickets
+    await page.getByLabel(/email/i).fill('maya@example.com');
+    await page.getByLabel(/password/i).fill('Password123!');
+    await page.getByRole('button', { name: /sign in/i }).click();
+
+    await expect(page.getByText('Midnight Jazz Showcase')).toBeVisible();
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '02-events-dashboard.png') });
+
+    const soldOutButton = page.getByRole('button', { name: /sold out gala.*sold out/i });
+    await expect(soldOutButton).toBeDisabled();
+    await expect(soldOutButton).toHaveAttribute('title', 'Sold out');
+
+    // Search for Midnight Jazz Showcase
+    await page.getByPlaceholder(/search by event name/i).fill('Midnight Jazz');
+    await page.getByLabel(/category/i).selectOption('concert');
+    await page.getByRole('button', { name: /apply filters/i }).click();
+
+    await expect(page.getByText('Midnight Jazz Showcase')).toBeVisible();
+    await expect(page.getByText('Sold Out Gala')).toHaveCount(0);
+
+    // Open booking modal, increment to 2 tickets, verify live price, confirm booking
+    await page
+      .getByRole('button', { name: /book tickets for midnight jazz showcase/i })
+      .click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.getByRole('button', { name: /increase tickets/i }).click();
+    await expect(page.getByText('$150.00')).toBeVisible();
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '03-booking-modal.png') });
+
+    await page.getByRole('button', { name: /confirm booking/i }).click();
+    await expect(page.getByText(/successfully booked 2 ticket\(s\)/i)).toBeVisible();
+    await expect(page.getByText('8 seats available')).toBeVisible();
+
+    // 4. User navigates to My Bookings and cancels the booking -> seats return to 10
+    await page.getByRole('button', { name: /my bookings/i }).click();
+    await expect(page.getByRole('heading', { name: /my bookings/i })).toBeVisible();
+    await expect(page.getByText('Midnight Jazz Showcase')).toBeVisible();
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '04-my-bookings.png') });
+
+    await page.getByRole('button', { name: /cancel booking/i }).click();
+    await expect(page.getByRole('alertdialog')).toBeVisible();
+    await page.getByRole('button', { name: /confirm cancel/i }).click();
+
+    await expect(page.getByText('cancelled', { exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: /upcoming events/i }).click();
+    await page.getByRole('button', { name: /reset/i }).click();
+    await expect(page.getByText('10 seats available')).toBeVisible();
+
+    // 5. Past event button disabled: advance browser clock 3h past Boundary Start Concert's +2h time
+    await page.clock.setFixedTime(new Date(Date.now() + 3 * 60 * 60 * 1000));
+    await page.reload();
+    const pastEventBtn = page.getByRole('button', {
+      name: /boundary start concert.*event has started/i,
+    });
+    await expect(pastEventBtn).toBeDisabled();
+    await expect(pastEventBtn).toHaveAttribute('title', 'Event has started');
+  });
+});
