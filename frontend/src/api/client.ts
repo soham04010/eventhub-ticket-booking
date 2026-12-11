@@ -68,6 +68,20 @@ export function mapErrorCodeToFriendlyMessage(
         : 'Too many failed login attempts. Please try again later.';
     case 'UNAUTHORIZED':
       return 'Your session has expired or is invalid. Please sign in again.';
+    case 'VALIDATION_ERROR':
+      return fallbackMessage.trim()
+        ? fallbackMessage
+        : 'Please check the highlighted details and try again.';
+    case 'USER_NOT_FOUND':
+      return 'We could not find an account matching those credentials.';
+    case 'INVALID_JSON':
+      return 'Unable to process your request data. Please verify your input and try again.';
+    case 'CONFLICT':
+      return fallbackMessage.trim()
+        ? fallbackMessage
+        : 'That request conflicts with an existing record.';
+    case 'INTERNAL_ERROR':
+      return 'Something went wrong on the server. Please try again shortly.';
     default:
       return fallbackMessage;
   }

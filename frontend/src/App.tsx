@@ -7,7 +7,7 @@ import {
   EventSearchParams,
 } from './api/client';
 import { AdminPanel } from './components/AdminPanel';
-import { AuthPage } from './components/AuthPage';
+import { AuthErrorInput, AuthPage } from './components/AuthPage';
 import { EventDetailPage } from './components/EventDetailPage';
 import { EventsDashboard } from './components/EventsDashboard';
 import { EventsResultsPage } from './components/EventsResultsPage';
@@ -15,6 +15,11 @@ import { MyBookingsPage } from './components/MyBookingsPage';
 import { ActiveView, Navbar } from './components/Navbar';
 import { useTheme } from './hooks/useTheme';
 import { BookingItem, EventItem, PaginationMeta, User } from './types';
+import {
+  buildAuthUrl,
+  getRedirectFromLocation,
+  sanitizeRedirectPath,
+} from './utils/authRedirect';
 import {
   buildSearchQueryString,
   hasSearchFilters,
@@ -98,8 +103,12 @@ export function App() {
   const [bookings, setBookings] = useState<BookingItem[]>([]);
   const [loadingEvents, setLoadingEvents] = useState(false);
   const [loadingBookings, setLoadingBookings] = useState(false);
-  const [authError, setAuthError] = useState<string | null>(null);
+  const [authError, setAuthError] = useState<AuthErrorInput>(null);
   const [authLoading, setAuthLoading] = useState(false);
+  const [postAuthRedirect, setPostAuthRedirect] = useState<string>(() => {
+    if (typeof window === 'undefined') return '/';
+    return getRedirectFromLocation(window.location.pathname, window.location.search);
+  });
   const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(
     null
   );
@@ -116,7 +125,7 @@ export function App() {
     }, 4500);
   }, []);
 
-  const handleLogout = useCallback(() => {
+  const clearSessionState = useCallback((redirectTarget: string) => {
     localStorage.removeItem(TOKEN_STORAGE_KEY);
     setToken(null);
     setUser(null);
@@ -129,8 +138,18 @@ export function App() {
     setActiveView('events');
     setIsSearchResults(false);
     setActiveSearchParams({});
-    window.history.replaceState({}, '', '/');
+    const safeTarget = sanitizeRedirectPath(redirectTarget);
+    setPostAuthRedirect(safeTarget);
+    if (safeTarget === '/') {
+      window.history.replaceState({}, '', '/');
+    } else {
+      window.history.replaceState({}, '', buildAuthUrl('login', safeTarget));
+    }
   }, []);
+
+  const handleLogout = useCallback(() => {
+    clearSessionState('/');
+  }, [clearSessionState]);
 
   const loadEvents = useCallback(async (authToken: string) => {
     setLoadingEvents(true);
@@ -236,7 +255,11 @@ export function App() {
       } catch (err) {
         if (cancelled) return;
         if (err instanceof ApiError && err.status === 401) {
-          handleLogout();
+          const currentDest = getRedirectFromLocation(
+            window.location.pathname,
+            window.location.search
+          );
+          clearSessionState(currentDest);
         } else {
           showToast(
             'error',
@@ -249,7 +272,16 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [token, handleLogout, loadEvents, loadSearchedEvents, loadEventDetail, loadBookings, loadAdminEvents, showToast]);
+  }, [token, clearSessionState, loadEvents, loadSearchedEvents, loadEventDetail, loadBookings, loadAdminEvents, showToast]);
+
+  useEffect(() => {
+    if (token || typeof window === 'undefined') return;
+    const path = window.location.pathname;
+    if (path !== '/' && path !== '/login' && path !== '/register') {
+      const target = getRedirectFromLocation(path, window.location.search);
+      window.history.replaceState({}, '', buildAuthUrl('login', target));
+    }
+  }, [token]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -295,16 +327,38 @@ export function App() {
     [token, activeSearchParams, loadEvents, loadSearchedEvents]
   );
 
+  const completeAuthentication = (res: { token: string; user: User }) => {
+    localStorage.setItem(TOKEN_STORAGE_KEY, res.token);
+    const sanitized = sanitizeRedirectPath(postAuthRedirect);
+    const target =
+      sanitized === '/admin' && res.user.role !== 'ADMIN' ? '/' : sanitized;
+
+    window.history.replaceState({}, '', target);
+    const nextRoute = readRouteStateFromLocation();
+    setActiveView(nextRoute.view);
+    setIsSearchResults(nextRoute.isResults);
+    setActiveSearchParams(nextRoute.searchParams);
+    setDetailEventId(nextRoute.eventId ?? null);
+    setPostAuthRedirect('/');
+    setToken(res.token);
+    setUser(res.user);
+  };
+
+  const toAuthErrorInput = (err: unknown, fallback: string): AuthErrorInput => {
+    if (err instanceof ApiError) {
+      return { code: err.code, message: err.message, details: err.details };
+    }
+    return err instanceof Error ? err.message : fallback;
+  };
+
   const handleLogin = async (payload: { email: string; password: string }) => {
     setAuthError(null);
     setAuthLoading(true);
     try {
       const res = await apiClient.login(payload);
-      localStorage.setItem(TOKEN_STORAGE_KEY, res.token);
-      setToken(res.token);
-      setUser(res.user);
+      completeAuthentication(res);
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Login failed');
+      setAuthError(toAuthErrorInput(err, 'Login failed'));
     } finally {
       setAuthLoading(false);
     }
@@ -319,11 +373,9 @@ export function App() {
     setAuthLoading(true);
     try {
       const res = await apiClient.register(payload);
-      localStorage.setItem(TOKEN_STORAGE_KEY, res.token);
-      setToken(res.token);
-      setUser(res.user);
+      completeAuthentication(res);
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Registration failed');
+      setAuthError(toAuthErrorInput(err, 'Registration failed'));
     } finally {
       setAuthLoading(false);
     }
@@ -484,10 +536,25 @@ export function App() {
   };
 
   if (!token || !user) {
+    const authPath =
+      typeof window !== 'undefined' ? window.location.pathname : '/';
+    const initialMode = authPath === '/register' ? 'register' : 'login';
+
     return (
       <AuthPage
+        key={initialMode}
+        initialMode={initialMode}
+        redirectTo={postAuthRedirect}
         onLogin={handleLogin}
         onRegister={handleRegister}
+        onClearError={() => setAuthError(null)}
+        onModeChange={(nextMode) => {
+          if (typeof window === 'undefined') return;
+          const curPath = window.location.pathname;
+          if (curPath === '/login' || curPath === '/register') {
+            window.history.replaceState({}, '', buildAuthUrl(nextMode, postAuthRedirect));
+          }
+        }}
         error={authError}
         loading={authLoading}
         theme={theme}
