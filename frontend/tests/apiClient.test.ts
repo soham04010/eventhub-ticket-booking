@@ -69,5 +69,21 @@ describe('apiClient error envelope mapping', () => {
     await expect(
       apiClient.login({ email: 'a@b.com', password: 'wrong' })
     ).rejects.toThrow(/120 seconds/i);
+
+    mockErrorResponse(400, 'VALIDATION_ERROR', 'Password must be at least 6 characters long');
+    await expect(
+      apiClient.register({ name: 'Alex', email: 'alex@example.com', password: '123' })
+    ).rejects.toMatchObject({
+      code: 'VALIDATION_ERROR',
+      message: /at least 6 characters/i,
+    });
+
+    mockErrorResponse(404, 'USER_NOT_FOUND', 'No account');
+    await expect(apiClient.me('token')).rejects.toThrow(/could not find an account/i);
+
+    mockErrorResponse(400, 'INVALID_JSON', 'Unexpected token');
+    await expect(
+      apiClient.login({ email: 'a@b.com', password: 'pw' })
+    ).rejects.toThrow(/unable to process/i);
   });
 });
