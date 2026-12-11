@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
-import jwt from 'jsonwebtoken';
 import { ForbiddenError, UnauthorizedError } from '../errors/AppError';
+import { ITokenService } from '../ports';
+import { JwtTokenService } from '../services/securityProviders';
 import { AuthPayload } from '../types';
 
 export interface AuthenticatedRequest extends Request {
@@ -8,9 +9,14 @@ export interface AuthenticatedRequest extends Request {
 }
 
 /**
- * Verifies the Bearer JWT from the Authorization header and attaches the decoded payload to req.user.
+ * Verifies the Bearer JWT via ITokenService and attaches the decoded payload to req.user.
  */
-export function createAuthMiddleware(jwtSecret: string) {
+export function createAuthMiddleware(tokenServiceOrSecret: ITokenService | string) {
+  const tokenService =
+    typeof tokenServiceOrSecret === 'string'
+      ? new JwtTokenService(tokenServiceOrSecret)
+      : tokenServiceOrSecret;
+
   return function authenticate(
     req: AuthenticatedRequest,
     _res: Response,
@@ -29,8 +35,7 @@ export function createAuthMiddleware(jwtSecret: string) {
     }
 
     try {
-      const decoded = jwt.verify(token, jwtSecret) as AuthPayload;
-      req.user = decoded;
+      req.user = tokenService.verify(token);
       next();
     } catch {
       next(new UnauthorizedError('Invalid or expired authentication token'));

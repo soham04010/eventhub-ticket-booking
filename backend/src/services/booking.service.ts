@@ -1,11 +1,11 @@
 import crypto from 'crypto';
-import { BookingRepository } from '../repositories/booking.repository';
-import { BookingEntity, BookingWithEvent, Clock, EventEntity } from '../types';
-import { requireWholeNumber } from '../utils/validation';
+import { Clock, IBookingRepository } from '../ports';
+import { BookingEntity, BookingWithEvent, EventEntity } from '../types';
+import { parseSeatAddition, parseTicketCount } from '../validation/schemas';
 
 export class BookingService {
   constructor(
-    private readonly bookingRepo: BookingRepository,
+    private readonly bookingRepo: IBookingRepository,
     private readonly clock: Clock = () => new Date()
   ) {}
 
@@ -14,7 +14,7 @@ export class BookingService {
     eventId: string;
     tickets: unknown;
   }): { booking: BookingEntity; event: EventEntity } {
-    const ticketCount = requireWholeNumber(params.tickets, 'Tickets', 1);
+    const ticketCount = parseTicketCount(params.tickets);
     const now = this.clock();
     return this.bookingRepo.createBookingAtomic({
       bookingId: crypto.randomUUID(),
@@ -27,7 +27,7 @@ export class BookingService {
   }
 
   public addSeats(params: { eventId: string; seats: unknown }): EventEntity {
-    const seatCount = requireWholeNumber(params.seats, 'Seats', 1);
+    const seatCount = parseSeatAddition(params.seats);
     return this.bookingRepo.addSeatsAtomic(
       params.eventId,
       seatCount,

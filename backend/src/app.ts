@@ -20,6 +20,11 @@ import { createEventRouter } from './routes/event.routes';
 import { AuthService } from './services/auth.service';
 import { BookingService } from './services/booking.service';
 import { EventService } from './services/event.service';
+import { LoginThrottle } from './services/loginThrottle';
+import {
+  BcryptPasswordHasher,
+  JwtTokenService,
+} from './services/securityProviders';
 import { Clock } from './types';
 
 export interface AppOptions {
@@ -75,11 +80,18 @@ export function createApp(options: AppOptions): Express {
   });
 
   const clock: Clock = options.clock ?? (() => new Date());
-  const authenticate = createAuthMiddleware(options.jwtSecret);
+  const tokenService = new JwtTokenService(options.jwtSecret);
+  const authenticate = createAuthMiddleware(tokenService);
   const userRepo = new UserRepository(options.db);
-  const authService = new AuthService(userRepo, options.jwtSecret, clock, {
-    maxLoginAttempts: options.maxLoginAttempts,
-    loginLockoutMs: options.loginLockoutMs,
+  const authService = new AuthService({
+    userRepo,
+    passwordHasher: new BcryptPasswordHasher(),
+    tokenService,
+    loginThrottle: new LoginThrottle(
+      options.maxLoginAttempts,
+      options.loginLockoutMs
+    ),
+    clock,
   });
   const authController = new AuthController(authService);
 
