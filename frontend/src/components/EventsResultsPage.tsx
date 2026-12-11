@@ -36,7 +36,8 @@ interface EventsResultsPageProps {
   onRetry?: () => void;
   params: EventSearchParams;
   onParamsChange: (nextParams: EventSearchParams) => void;
-  onBookTickets: (eventId: string, tickets: number) => Promise<void>;
+  onOpenEvent?: (eventId: string) => void;
+  onBookTickets: (eventId: string, tickets: number) => Promise<unknown>;
 }
 
 export function EventsResultsPage({
@@ -47,6 +48,7 @@ export function EventsResultsPage({
   onRetry,
   params,
   onParamsChange,
+  onOpenEvent,
   onBookTickets,
 }: EventsResultsPageProps) {
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
@@ -344,6 +346,7 @@ export function EventsResultsPage({
                     key={event.id}
                     event={event}
                     onBookClick={(evt) => setSelectedEvent(evt)}
+                    onOpenEvent={onOpenEvent}
                   />
                 ))}
               </div>

@@ -17,7 +17,8 @@ interface EventsDashboardProps {
   onRetry?: () => void;
   onSearch: (params: EventSearchParams) => void;
   onBrowseAll?: () => void;
-  onBookTickets: (eventId: string, tickets: number) => Promise<void>;
+  onOpenEvent?: (eventId: string) => void;
+  onBookTickets: (eventId: string, tickets: number) => Promise<unknown>;
   activeFilters?: EventSearchParams;
   isSearchResults?: boolean;
 }
@@ -29,6 +30,7 @@ export function EventsDashboard({
   onRetry,
   onSearch,
   onBrowseAll,
+  onOpenEvent,
   onBookTickets,
   activeFilters,
   isSearchResults = false,
@@ -231,6 +233,7 @@ export function EventsDashboard({
                   key={event.id}
                   event={event}
                   onBookClick={(evt) => setSelectedEvent(evt)}
+                  onOpenEvent={onOpenEvent}
                 />
               ))}
             </div>

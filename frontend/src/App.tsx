@@ -8,6 +8,7 @@ import {
 } from './api/client';
 import { AdminPanel } from './components/AdminPanel';
 import { AuthPage } from './components/AuthPage';
+import { EventDetailPage } from './components/EventDetailPage';
 import { EventsDashboard } from './components/EventsDashboard';
 import { EventsResultsPage } from './components/EventsResultsPage';
 import { MyBookingsPage } from './components/MyBookingsPage';
@@ -26,6 +27,7 @@ interface RouteState {
   view: ActiveView;
   isResults: boolean;
   searchParams: EventSearchParams;
+  eventId?: string;
 }
 
 function readRouteStateFromLocation(): RouteState {
@@ -44,6 +46,15 @@ function readRouteStateFromLocation(): RouteState {
       view: 'browse',
       isResults: true,
       searchParams: parseSearchQueryString(window.location.search),
+    };
+  }
+  const eventDetailMatch = path.match(/^\/events\/([^/]+)$/);
+  if (eventDetailMatch) {
+    return {
+      view: 'event-detail',
+      isResults: false,
+      searchParams: {},
+      eventId: decodeURIComponent(eventDetailMatch[1]),
     };
   }
   if (path === '/results') {
@@ -77,6 +88,12 @@ export function App() {
     totalPages: 1,
   });
   const [eventsError, setEventsError] = useState<string | null>(null);
+  const [detailEventId, setDetailEventId] = useState<string | null>(
+    initialRoute.eventId ?? null
+  );
+  const [detailEvent, setDetailEvent] = useState<EventItem | null>(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
   const [adminEvents, setAdminEvents] = useState<EventItem[]>([]);
   const [bookings, setBookings] = useState<BookingItem[]>([]);
   const [loadingEvents, setLoadingEvents] = useState(false);
@@ -104,6 +121,9 @@ export function App() {
     setToken(null);
     setUser(null);
     setEvents([]);
+    setDetailEventId(null);
+    setDetailEvent(null);
+    setDetailError(null);
     setAdminEvents([]);
     setBookings([]);
     setActiveView('events');
@@ -169,6 +189,21 @@ export function App() {
     setAdminEvents(all);
   }, []);
 
+  const loadEventDetail = useCallback(async (authToken: string, id: string) => {
+    setLoadingDetail(true);
+    setDetailError(null);
+    try {
+      const { event } = await apiClient.getEventById(authToken, id);
+      setDetailEvent(event);
+    } catch (err) {
+      setDetailError(
+        err instanceof Error ? err.message : 'Unable to load event details'
+      );
+    } finally {
+      setLoadingDetail(false);
+    }
+  }, []);
+
   const loadBookings = useCallback(async (authToken: string) => {
     setLoadingBookings(true);
     try {
@@ -190,9 +225,11 @@ export function App() {
         if (cancelled) return;
         setUser(currentUser);
         await Promise.all([
-          (route.view === 'browse' || route.isResults) && hasSearchFilters(route.searchParams)
-            ? loadSearchedEvents(token, route.searchParams)
-            : loadEvents(token),
+          route.view === 'event-detail' && route.eventId
+            ? loadEventDetail(token, route.eventId)
+            : (route.view === 'browse' || route.isResults) && hasSearchFilters(route.searchParams)
+              ? loadSearchedEvents(token, route.searchParams)
+              : loadEvents(token),
           loadBookings(token),
           currentUser.role === 'ADMIN' ? loadAdminEvents(token) : Promise.resolve(),
         ]);
@@ -212,7 +249,7 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [token, handleLogout, loadEvents, loadSearchedEvents, loadBookings, loadAdminEvents, showToast]);
+  }, [token, handleLogout, loadEvents, loadSearchedEvents, loadEventDetail, loadBookings, loadAdminEvents, showToast]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -220,14 +257,17 @@ export function App() {
       setActiveView(next.view);
       setIsSearchResults(next.isResults);
       setActiveSearchParams(next.searchParams);
-      if (token && (next.view === 'events' || next.view === 'browse')) {
+      setDetailEventId(next.eventId ?? null);
+      if (token && next.view === 'event-detail' && next.eventId) {
+        void loadEventDetail(token, next.eventId);
+      } else if (token && (next.view === 'events' || next.view === 'browse')) {
         void loadSearchedEvents(token, next.searchParams).catch(() => {});
       }
     };
 
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, [token, loadSearchedEvents]);
+  }, [token, loadSearchedEvents, loadEventDetail]);
 
   const handleSelectView = useCallback(
     (view: ActiveView) => {
@@ -336,11 +376,32 @@ export function App() {
     ]);
   };
 
+  const handleOpenEvent = useCallback(
+    (eventId: string) => {
+      const cached = events.find((e) => e.id === eventId) ?? null;
+      setDetailEventId(eventId);
+      setDetailEvent(cached);
+      setDetailError(null);
+      setActiveView('event-detail');
+      window.history.pushState({}, '', `/events/${encodeURIComponent(eventId)}`);
+      if (token) {
+        void loadEventDetail(token, eventId);
+      }
+    },
+    [events, token, loadEventDetail]
+  );
+
   const handleBookTickets = async (eventId: string, tickets: number) => {
-    if (!token) return;
-    await apiClient.bookTickets(token, eventId, tickets);
+    if (!token) {
+      throw new Error('Authentication required');
+    }
+    const result = await apiClient.bookTickets(token, eventId, tickets);
+    if (detailEventId === eventId) {
+      setDetailEvent(result.event);
+    }
     await refreshAllData();
     showToast('success', `Successfully booked ${tickets} ticket(s)!`);
+    return result;
   };
 
   const handleCancelBooking = async (bookingId: string) => {
@@ -490,6 +551,7 @@ export function App() {
             }}
             onSearch={handleSearch}
             onBrowseAll={() => handleSelectView('browse')}
+            onOpenEvent={handleOpenEvent}
             onBookTickets={handleBookTickets}
             activeFilters={activeSearchParams}
             isSearchResults={isSearchResults}
@@ -508,7 +570,24 @@ export function App() {
             }}
             params={activeSearchParams}
             onParamsChange={handleBrowseParamsChange}
+            onOpenEvent={handleOpenEvent}
             onBookTickets={handleBookTickets}
+          />
+        )}
+
+        {activeView === 'event-detail' && (
+          <EventDetailPage
+            key={detailEventId ?? 'event-detail'}
+            event={detailEvent}
+            loading={loadingDetail}
+            error={detailError}
+            onRetry={() => {
+              if (!token || !detailEventId) return;
+              void loadEventDetail(token, detailEventId);
+            }}
+            onBack={() => handleSelectView('browse')}
+            onBookTickets={handleBookTickets}
+            onGoToMyBookings={() => handleSelectView('bookings')}
           />
         )}
 

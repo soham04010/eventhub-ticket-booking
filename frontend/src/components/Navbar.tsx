@@ -13,7 +13,7 @@ import { ThemeMode } from '../hooks/useTheme';
 import { User } from '../types';
 import { PassHarborLogo } from './PassHarborLogo';
 
-export type ActiveView = 'events' | 'browse' | 'bookings' | 'admin';
+export type ActiveView = 'events' | 'browse' | 'event-detail' | 'bookings' | 'admin';
 
 interface NavbarProps {
   user: User | null;
@@ -117,9 +117,15 @@ export function Navbar({
           {user && (
             <button
               type="button"
-              aria-current={activeView === 'browse' ? 'page' : undefined}
+              aria-current={
+                activeView === 'browse' || activeView === 'event-detail'
+                  ? 'page'
+                  : undefined
+              }
               onClick={() => onSelectView('browse')}
-              className={navBtnClass(activeView === 'browse')}
+              className={navBtnClass(
+                activeView === 'browse' || activeView === 'event-detail'
+              )}
             >
               <Compass className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Browse Events</span>

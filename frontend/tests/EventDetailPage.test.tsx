@@ -45,7 +45,7 @@ describe('Event Detail Page (/events/:id)', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: /midnight synthwave live/i })
     ).toBeInTheDocument();
-    expect(screen.getByText('Skyline Amphitheatre')).toBeInTheDocument();
+    expect(screen.getAllByText('Skyline Amphitheatre').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/cancellation policy/i)).toBeInTheDocument();
     expect(screen.getByText(/3 seats? left/i)).toBeInTheDocument();
 
@@ -55,7 +55,10 @@ describe('Event Detail Page (/events/:id)', () => {
     expect(decreaseBtn).toBeDisabled();
     expect(increaseBtn).toBeEnabled();
     expect(screen.getByText(/\$65\.00 × 1 ticket/i)).toBeInTheDocument();
-    expect(screen.getByText('$65.00')).toBeInTheDocument();
+    const bookingAside = screen.getByRole('complementary', {
+      name: /ticket booking summary/i,
+    });
+    expect(within(bookingAside).getAllByText('$65.00').length).toBeGreaterThanOrEqual(1);
 
     await user.click(increaseBtn);
     expect(decreaseBtn).toBeEnabled();

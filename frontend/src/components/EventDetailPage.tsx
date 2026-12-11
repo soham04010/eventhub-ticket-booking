@@ -1,0 +1,547 @@
+import { FormEvent, useState } from 'react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  Calendar,
+  CheckCircle2,
+  Lock,
+  MapPin,
+  Minus,
+  Plus,
+  Receipt,
+  RotateCcw,
+  ShieldCheck,
+  Ticket,
+  Users,
+} from 'lucide-react';
+import { BookingItem, EventItem } from '../types';
+import {
+  formatCurrency,
+  formatDateStub,
+  formatDateTime,
+  getCategoryBadgeClass,
+  isEventStarted,
+} from '../utils/format';
+import { CategoryCoverArt } from './CategoryCoverArt';
+
+interface BookingConfirmationResult {
+  booking: BookingItem;
+  event: EventItem;
+}
+
+interface EventDetailPageProps {
+  event: EventItem | null;
+  loading: boolean;
+  error?: string | null;
+  onRetry?: () => void;
+  onBack: () => void;
+  onBookTickets: (
+    eventId: string,
+    tickets: number
+  ) => Promise<BookingConfirmationResult>;
+  onGoToMyBookings: () => void;
+}
+
+export function EventDetailPage({
+  event,
+  loading,
+  error = null,
+  onRetry,
+  onBack,
+  onBookTickets,
+  onGoToMyBookings,
+}: EventDetailPageProps) {
+  const [ticketsInput, setTicketsInput] = useState('1');
+  const [submitting, setSubmitting] = useState(false);
+  const [bookError, setBookError] = useState<string | null>(null);
+  const [confirmed, setConfirmed] = useState<BookingConfirmationResult | null>(null);
+
+  if (loading && !event) {
+    return (
+      <section
+        aria-label="Loading event details"
+        className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 lg:px-8"
+      >
+        <div
+          role="status"
+          aria-busy="true"
+          className="space-y-6 animate-pulse motion-reduce:animate-none"
+        >
+          <div className="h-56 w-full rounded-3xl bg-[var(--surface-subtle)]" />
+          <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
+            <div className="h-64 rounded-2xl bg-[var(--surface-card)]" />
+            <div className="h-72 rounded-2xl bg-[var(--surface-card)]" />
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  if (error || !event) {
+    return (
+      <section className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
+        <button
+          type="button"
+          onClick={onBack}
+          className="mb-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3.5 py-2 text-sm font-semibold text-[var(--text-primary)]"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Back to Events
+        </button>
+
+        <div
+          role="alert"
+          className="rounded-2xl border p-8 text-center shadow-[var(--shadow-card)]"
+          style={{
+            backgroundColor: 'var(--danger-bg)',
+            borderColor: 'var(--danger-border)',
+            color: 'var(--danger-text)',
+          }}
+        >
+          <AlertCircle className="mx-auto h-10 w-10" aria-hidden="true" />
+          <p className="mt-3 font-display text-lg font-bold">
+            {error || 'Event could not be found.'}
+          </p>
+          {onRetry && (
+            <button
+              type="button"
+              onClick={onRetry}
+              className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--color-cta)] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--color-cta-hover)]"
+            >
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              Retry
+            </button>
+          )}
+        </div>
+      </section>
+    );
+  }
+
+  const activeEvent = confirmed?.event ?? event;
+  const soldOut = activeEvent.seatsAvailable <= 0;
+  const lowSeats = activeEvent.seatsAvailable > 0 && activeEvent.seatsAvailable <= 10;
+  const started = isEventStarted(activeEvent.dateTime);
+  const disabled = soldOut || started;
+  const disabledReason = started ? 'Event has started' : 'Sold out';
+  const dateStub = formatDateStub(activeEvent.dateTime);
+
+  const parsedTickets = Number(ticketsInput);
+  const validTicketCount =
+    Number.isInteger(parsedTickets) && parsedTickets >= 1 ? parsedTickets : 0;
+
+  const stepTickets = (delta: number) => {
+    const base = validTicketCount >= 1 ? validTicketCount : 1;
+    const next = Math.min(activeEvent.seatsAvailable, Math.max(1, base + delta));
+    setTicketsInput(String(next));
+    setBookError(null);
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (disabled) return;
+    if (!Number.isInteger(parsedTickets) || parsedTickets < 1) {
+      setBookError('Please select a whole number of at least 1 ticket.');
+      return;
+    }
+    if (parsedTickets > activeEvent.seatsAvailable) {
+      setBookError(`Only ${activeEvent.seatsAvailable} seat(s) left.`);
+      return;
+    }
+
+    setBookError(null);
+    setSubmitting(true);
+    try {
+      const result = await onBookTickets(activeEvent.id, parsedTickets);
+      setConfirmed(result);
+    } catch (err) {
+      setBookError(err instanceof Error ? err.message : 'Unable to complete booking');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const reasonId = `detail-disabled-reason-${activeEvent.id}`;
+
+  return (
+    <section
+      aria-labelledby="detail-event-title"
+      className="mx-auto max-w-6xl px-4 py-6 pb-20 sm:px-6 lg:px-8 lg:py-8"
+    >
+      <button
+        type="button"
+        onClick={onBack}
+        className="mb-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] shadow-xs transition hover:border-[var(--border-strong)] sm:text-sm"
+      >
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        Back to Events
+      </button>
+
+      {/* Large Cover Banner */}
+      <div className="relative overflow-hidden rounded-3xl border border-[var(--border-subtle)] shadow-[var(--shadow-card)]">
+        <div className="h-52 sm:h-64 [&>div]:h-full">
+          <CategoryCoverArt category={activeEvent.category} />
+        </div>
+        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/45 to-transparent" />
+
+        <div
+          aria-hidden="true"
+          className="absolute top-4 right-4 flex flex-col items-center rounded-2xl bg-white/95 px-3 py-1.5 text-center shadow-md"
+        >
+          <span className="text-[11px] font-bold tracking-wider text-[var(--color-cta)]">
+            {dateStub.month}
+          </span>
+          <span className="font-display text-xl leading-tight font-extrabold tabular-nums text-slate-900">
+            {dateStub.day}
+          </span>
+        </div>
+
+        <div className="absolute inset-x-0 bottom-0 p-5 text-white sm:p-8">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={`inline-flex items-center rounded-full border px-3 py-0.5 text-xs font-semibold capitalize ${getCategoryBadgeClass(activeEvent.category)}`}
+            >
+              {activeEvent.category}
+            </span>
+            <span className="rounded-full bg-white/15 px-2.5 py-0.5 font-mono text-xs font-medium text-white backdrop-blur">
+              {activeEvent.eventCode}
+            </span>
+          </div>
+
+          <h1
+            id="detail-event-title"
+            className="mt-2.5 font-display text-2xl font-extrabold tracking-tight text-white sm:text-4xl"
+          >
+            {activeEvent.name}
+          </h1>
+
+          <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs font-medium text-blue-100 sm:text-sm">
+            <span className="inline-flex items-center gap-1.5">
+              <Calendar className="h-4 w-4 text-orange-300" aria-hidden="true" />
+              {formatDateTime(activeEvent.dateTime)}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <MapPin className="h-4 w-4 text-orange-300" aria-hidden="true" />
+              {activeEvent.venue}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Content + Sticky Right Booking Card / Mobile Bottom Bar */}
+      <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_360px] lg:items-start">
+        <div className="space-y-6">
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5 shadow-[var(--shadow-card)] sm:p-6">
+            <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
+              Venue &amp; Schedule
+            </h2>
+            <dl className="mt-4 grid gap-4 sm:grid-cols-2">
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-3.5">
+                <dt className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  <MapPin className="h-3.5 w-3.5 text-[var(--color-brand-600)]" aria-hidden="true" />
+                  Venue
+                </dt>
+                <dd className="mt-1 font-display text-sm font-bold text-[var(--text-primary)]">
+                  {activeEvent.venue}
+                </dd>
+              </div>
+
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-3.5">
+                <dt className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  <Calendar className="h-3.5 w-3.5 text-[var(--color-brand-600)]" aria-hidden="true" />
+                  Start Time
+                </dt>
+                <dd className="mt-1 font-display text-sm font-bold text-[var(--text-primary)]">
+                  {formatDateTime(activeEvent.dateTime)}
+                </dd>
+              </div>
+            </dl>
+
+            {activeEvent.description && (
+              <div className="mt-5 border-t border-[var(--border-subtle)] pt-4">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  About This Event
+                </h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">
+                  {activeEvent.description}
+                </p>
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5 shadow-[var(--shadow-card)] sm:p-6">
+            <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
+              Booking Rules &amp; Cancellation Policy
+            </h2>
+            <ul className="mt-4 space-y-3 text-sm text-[var(--text-secondary)]">
+              <li className="flex items-start gap-2.5">
+                <ShieldCheck
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-success)]"
+                  aria-hidden="true"
+                />
+                <span>
+                  <strong className="text-[var(--text-primary)]">
+                    Free cancellation until the event starts:
+                  </strong>{' '}
+                  Cancel anytime prior to {formatDateTime(activeEvent.dateTime)} in My Bookings to return all seats immediately. Bookings cannot be cancelled once the event has started.
+                </span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <Lock
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-brand-600)]"
+                  aria-hidden="true"
+                />
+                <span>
+                  <strong className="text-[var(--text-primary)]">
+                    Atomic seat reservation:
+                  </strong>{' '}
+                  Tickets must be a whole number between 1 and available seats; inventory locks instantaneously at checkout so events cannot be oversold.
+                </span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <Receipt
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-cta)]"
+                  aria-hidden="true"
+                />
+                <span>
+                  <strong className="text-[var(--text-primary)]">
+                    Locked booking price:
+                  </strong>{' '}
+                  Your total ({formatCurrency(activeEvent.ticketPrice)} per ticket) is permanently recorded on your reservation receipt.
+                </span>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        {/* Sticky Right Booking Card / Mobile Bottom Bar */}
+        <aside
+          aria-label="Ticket booking summary"
+          className="sticky bottom-0 z-20 -mx-4 border-t border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 shadow-[var(--shadow-modal)] sm:mx-0 sm:rounded-2xl sm:border sm:p-6 lg:top-24"
+        >
+          {confirmed ? (
+            <div role="status" className="space-y-4">
+              <div className="flex items-center gap-2.5">
+                <span
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+                  style={{
+                    backgroundColor: 'var(--success-bg)',
+                    color: 'var(--success-text)',
+                  }}
+                >
+                  <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div>
+                  <h2 className="font-display text-lg font-extrabold text-[var(--text-primary)]">
+                    Booking Confirmed
+                  </h2>
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    Your seats are locked and ready.
+                  </p>
+                </div>
+              </div>
+
+              <dl className="space-y-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-3.5 text-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-[var(--text-secondary)]">Booking Reference</dt>
+                  <dd className="font-mono text-xs font-bold text-[var(--text-primary)]">
+                    {confirmed.booking.id}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-[var(--text-secondary)]">Tickets</dt>
+                  <dd className="font-semibold tabular-nums text-[var(--text-primary)]">
+                    {confirmed.booking.tickets}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2">
+                  <dt className="font-semibold text-[var(--text-primary)]">Total Paid</dt>
+                  <dd
+                    className="font-display text-lg font-extrabold tabular-nums"
+                    style={{ color: 'var(--success-text)' }}
+                  >
+                    {formatCurrency(confirmed.booking.totalPrice)}
+                  </dd>
+                </div>
+              </dl>
+
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={onGoToMyBookings}
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--color-cta)] px-4 py-2.5 font-display text-sm font-bold text-white shadow-[var(--shadow-cta)] transition hover:bg-[var(--color-cta-hover)]"
+                >
+                  <Ticket className="h-4 w-4" aria-hidden="true" />
+                  My Bookings
+                </button>
+                {activeEvent.seatsAvailable > 0 && !isEventStarted(activeEvent.dateTime) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmed(null);
+                      setTicketsInput('1');
+                    }}
+                    className="min-h-[40px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--border-strong)]"
+                  >
+                    Book more tickets
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="flex items-baseline justify-between gap-2">
+                <div>
+                  <strong className="font-display text-2xl font-extrabold tabular-nums text-[var(--text-primary)]">
+                    {formatCurrency(activeEvent.ticketPrice)}
+                  </strong>
+                  <span className="ml-1.5 text-xs font-medium text-[var(--text-muted)]">
+                    per ticket
+                  </span>
+                </div>
+
+                <span
+                  className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold tabular-nums"
+                  style={
+                    started
+                      ? {
+                          backgroundColor: 'var(--surface-subtle)',
+                          borderColor: 'var(--border-subtle)',
+                          color: 'var(--text-secondary)',
+                        }
+                      : soldOut
+                        ? {
+                            backgroundColor: 'var(--danger-bg)',
+                            borderColor: 'var(--danger-border)',
+                            color: 'var(--danger-text)',
+                          }
+                        : lowSeats
+                          ? {
+                              backgroundColor: 'var(--warning-bg)',
+                              borderColor: 'var(--warning-border)',
+                              color: 'var(--warning-text)',
+                            }
+                          : {
+                              backgroundColor: 'var(--success-bg)',
+                              borderColor: 'var(--success-border)',
+                              color: 'var(--success-text)',
+                            }
+                  }
+                >
+                  <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                  {started
+                    ? 'Event has started'
+                    : `${activeEvent.seatsAvailable} ${activeEvent.seatsAvailable === 1 ? 'seat' : 'seats'} left`}
+                </span>
+              </div>
+
+              {bookError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border px-3 py-2 text-xs font-semibold"
+                  style={{
+                    backgroundColor: 'var(--danger-bg)',
+                    borderColor: 'var(--danger-border)',
+                    color: 'var(--danger-text)',
+                  }}
+                >
+                  {bookError}
+                </div>
+              )}
+
+              <div>
+                <label
+                  htmlFor="detail-ticket-count"
+                  className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]"
+                >
+                  Tickets
+                </label>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    aria-label="Decrease tickets"
+                    disabled={disabled || validTicketCount <= 1 || submitting}
+                    onClick={() => stepTickets(-1)}
+                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-primary)] transition hover:border-[var(--border-strong)] disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <Minus className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  <input
+                    id="detail-ticket-count"
+                    type="number"
+                    min={1}
+                    max={Math.max(1, activeEvent.seatsAvailable)}
+                    step={1}
+                    disabled={disabled || submitting}
+                    value={ticketsInput}
+                    onChange={(e) => {
+                      setTicketsInput(e.target.value);
+                      setBookError(null);
+                    }}
+                    className="min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3 py-2 text-center font-display text-base font-bold tabular-nums text-[var(--text-primary)] disabled:opacity-50"
+                  />
+                  <button
+                    type="button"
+                    aria-label="Increase tickets"
+                    disabled={
+                      disabled ||
+                      validTicketCount >= activeEvent.seatsAvailable ||
+                      submitting
+                    }
+                    onClick={() => stepTickets(1)}
+                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-primary)] transition hover:border-[var(--border-strong)] disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+
+              <div
+                aria-live="polite"
+                className="flex items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3.5 py-3 text-sm"
+              >
+                <span className="text-[var(--text-secondary)]">
+                  {formatCurrency(activeEvent.ticketPrice)} × {validTicketCount}{' '}
+                  {validTicketCount === 1 ? 'ticket' : 'tickets'}
+                </span>
+                <strong className="font-display text-lg font-extrabold tabular-nums text-[var(--text-primary)]">
+                  {formatCurrency(validTicketCount * activeEvent.ticketPrice)}
+                </strong>
+              </div>
+
+              <button
+                type="submit"
+                disabled={disabled || submitting}
+                title={disabled ? disabledReason : undefined}
+                aria-describedby={disabled ? reasonId : undefined}
+                aria-label={disabled ? disabledReason : 'Book Tickets'}
+                className={`inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-display text-sm font-bold transition ${
+                  disabled
+                    ? 'cursor-not-allowed border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-muted)]'
+                    : 'bg-[var(--color-cta)] text-white shadow-[var(--shadow-cta)] hover:bg-[var(--color-cta-hover)] disabled:opacity-60'
+                }`}
+              >
+                <Ticket className="h-4 w-4" aria-hidden="true" />
+                <span>
+                  {submitting
+                    ? 'Booking...'
+                    : disabled
+                      ? disabledReason
+                      : 'Book Tickets'}
+                </span>
+              </button>
+
+              {disabled && (
+                <p
+                  id={reasonId}
+                  className="text-center text-xs font-medium text-[var(--danger-text)]"
+                >
+                  {disabledReason} — ticket reservations are closed for this event.
+                </p>
+              )}
+            </form>
+          )}
+        </aside>
+      </div>
+    </section>
+  );
+}

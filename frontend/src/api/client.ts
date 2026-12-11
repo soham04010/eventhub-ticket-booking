@@ -213,6 +213,10 @@ export const apiClient = {
     return requestJson<PaginatedEventsResponse>(path, {}, token);
   },
 
+  getEventById(token: string, id: string) {
+    return requestJson<{ event: EventItem }>(`/events/${encodeURIComponent(id)}`, {}, token);
+  },
+
   createEvent(token: string, payload: EventFormPayload) {
     return requestJson<{ event: EventItem }>(
       '/events',

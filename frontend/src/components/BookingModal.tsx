@@ -7,7 +7,7 @@ import { formatCurrency, formatDateTime } from '../utils/format';
 interface BookingModalProps {
   event: EventItem;
   onClose: () => void;
-  onConfirm: (eventId: string, tickets: number) => Promise<void>;
+  onConfirm: (eventId: string, tickets: number) => Promise<unknown>;
 }
 
 export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {

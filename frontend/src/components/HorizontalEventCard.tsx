@@ -12,11 +12,13 @@ import { CategoryCoverArt } from './CategoryCoverArt';
 interface HorizontalEventCardProps {
   event: EventItem;
   onBookClick: (event: EventItem) => void;
+  onOpenEvent?: (eventId: string) => void;
 }
 
 export function HorizontalEventCard({
   event,
   onBookClick,
+  onOpenEvent,
 }: HorizontalEventCardProps) {
   const soldOut = event.seatsAvailable <= 0;
   const lowSeats = event.seatsAvailable > 0 && event.seatsAvailable <= 10;
@@ -101,7 +103,20 @@ export function HorizontalEventCard({
           </div>
 
           <h2 className="mt-2 font-display text-lg font-bold leading-snug text-[var(--text-primary)] transition group-hover:text-[var(--color-brand-700)]">
-            {event.name}
+            {onOpenEvent ? (
+              <a
+                href={`/events/${event.id}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onOpenEvent(event.id);
+                }}
+                className="hover:underline"
+              >
+                {event.name}
+              </a>
+            ) : (
+              event.name
+            )}
           </h2>
 
           {event.description && (
