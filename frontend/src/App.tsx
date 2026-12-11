@@ -11,16 +11,56 @@ import { AuthPage } from './components/AuthPage';
 import { EventsDashboard } from './components/EventsDashboard';
 import { MyBookingsPage } from './components/MyBookingsPage';
 import { ActiveView, Navbar } from './components/Navbar';
+import { useTheme } from './hooks/useTheme';
 import { BookingItem, EventItem, User } from './types';
+import {
+  buildSearchQueryString,
+  hasSearchFilters,
+  parseSearchQueryString,
+} from './utils/searchQuery';
 
 const TOKEN_STORAGE_KEY = 'eventpulse_token';
 
+interface RouteState {
+  view: ActiveView;
+  isResults: boolean;
+  searchParams: EventSearchParams;
+}
+
+function readRouteStateFromLocation(): RouteState {
+  if (typeof window === 'undefined') {
+    return { view: 'events', isResults: false, searchParams: {} };
+  }
+  const path = window.location.pathname;
+  if (path === '/bookings') {
+    return { view: 'bookings', isResults: false, searchParams: {} };
+  }
+  if (path === '/admin') {
+    return { view: 'admin', isResults: false, searchParams: {} };
+  }
+  if (path === '/results') {
+    return {
+      view: 'events',
+      isResults: true,
+      searchParams: parseSearchQueryString(window.location.search),
+    };
+  }
+  return { view: 'events', isResults: false, searchParams: {} };
+}
+
 export function App() {
+  const { theme, toggleTheme } = useTheme();
+  const initialRoute = readRouteStateFromLocation();
+
   const [token, setToken] = useState<string | null>(() =>
     localStorage.getItem(TOKEN_STORAGE_KEY)
   );
   const [user, setUser] = useState<User | null>(null);
-  const [activeView, setActiveView] = useState<ActiveView>('events');
+  const [activeView, setActiveView] = useState<ActiveView>(initialRoute.view);
+  const [isSearchResults, setIsSearchResults] = useState<boolean>(initialRoute.isResults);
+  const [activeSearchParams, setActiveSearchParams] = useState<EventSearchParams>(
+    initialRoute.searchParams
+  );
   const [events, setEvents] = useState<EventItem[]>([]);
   const [adminEvents, setAdminEvents] = useState<EventItem[]>([]);
   const [bookings, setBookings] = useState<BookingItem[]>([]);
@@ -52,6 +92,9 @@ export function App() {
     setAdminEvents([]);
     setBookings([]);
     setActiveView('events');
+    setIsSearchResults(false);
+    setActiveSearchParams({});
+    window.history.replaceState({}, '', '/');
   }, []);
 
   const loadEvents = useCallback(async (authToken: string) => {
@@ -63,6 +106,21 @@ export function App() {
       setLoadingEvents(false);
     }
   }, []);
+
+  const loadSearchedEvents = useCallback(
+    async (authToken: string, params: EventSearchParams) => {
+      setLoadingEvents(true);
+      try {
+        const res = hasSearchFilters(params)
+          ? await apiClient.searchEvents(authToken, params)
+          : await apiClient.getEvents(authToken, false);
+        setEvents(res.events);
+      } finally {
+        setLoadingEvents(false);
+      }
+    },
+    []
+  );
 
   const loadAdminEvents = useCallback(async (authToken: string) => {
     const { events: all } = await apiClient.getEvents(authToken, true);
@@ -82,6 +140,7 @@ export function App() {
   useEffect(() => {
     if (!token) return;
     let cancelled = false;
+    const route = readRouteStateFromLocation();
 
     (async () => {
       try {
@@ -89,7 +148,9 @@ export function App() {
         if (cancelled) return;
         setUser(currentUser);
         await Promise.all([
-          loadEvents(token),
+          route.isResults && hasSearchFilters(route.searchParams)
+            ? loadSearchedEvents(token, route.searchParams)
+            : loadEvents(token),
           loadBookings(token),
           currentUser.role === 'ADMIN' ? loadAdminEvents(token) : Promise.resolve(),
         ]);
@@ -109,7 +170,41 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [token, handleLogout, loadEvents, loadBookings, loadAdminEvents, showToast]);
+  }, [token, handleLogout, loadEvents, loadSearchedEvents, loadBookings, loadAdminEvents, showToast]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const next = readRouteStateFromLocation();
+      setActiveView(next.view);
+      setIsSearchResults(next.isResults);
+      setActiveSearchParams(next.searchParams);
+      if (token && next.view === 'events') {
+        void loadSearchedEvents(token, next.searchParams);
+      }
+    };
+
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [token, loadSearchedEvents]);
+
+  const handleSelectView = useCallback(
+    (view: ActiveView) => {
+      setActiveView(view);
+      if (view === 'events') {
+        setIsSearchResults(false);
+        setActiveSearchParams({});
+        window.history.pushState({}, '', '/');
+        if (token) {
+          void loadEvents(token);
+        }
+      } else if (view === 'bookings') {
+        window.history.pushState({}, '', '/bookings');
+      } else if (view === 'admin') {
+        window.history.pushState({}, '', '/admin');
+      }
+    },
+    [token, loadEvents]
+  );
 
   const handleLogin = async (payload: { email: string; password: string }) => {
     setAuthError(null);
@@ -147,26 +242,28 @@ export function App() {
 
   const handleSearch = async (params: EventSearchParams) => {
     if (!token) return;
-    setLoadingEvents(true);
+    const filtered = hasSearchFilters(params);
+    const qs = buildSearchQueryString(params);
+    const nextUrl = filtered ? `/results?${qs}` : '/';
+
+    setActiveView('events');
+    setIsSearchResults(filtered);
+    setActiveSearchParams(filtered ? parseSearchQueryString(qs) : {});
+    window.history.pushState({}, '', nextUrl);
+
     try {
-      const hasFilters = Object.values(params).some(
-        (v) => v !== undefined && String(v).trim() !== ''
-      );
-      const res = hasFilters
-        ? await apiClient.searchEvents(token, params)
-        : await apiClient.getEvents(token, false);
-      setEvents(res.events);
+      await loadSearchedEvents(token, params);
     } catch (err) {
       showToast('error', err instanceof Error ? err.message : 'Search failed');
-    } finally {
-      setLoadingEvents(false);
     }
   };
 
   const refreshAllData = async () => {
     if (!token || !user) return;
     await Promise.all([
-      loadEvents(token),
+      isSearchResults
+        ? loadSearchedEvents(token, activeSearchParams)
+        : loadEvents(token),
       loadBookings(token),
       user.role === 'ADMIN' ? loadAdminEvents(token) : Promise.resolve(),
     ]);
@@ -185,7 +282,6 @@ export function App() {
     const previousEvents = events;
     const targetBooking = bookings.find((b) => b.id === bookingId);
 
-    // Optimistic update: mark cancelled & restore seats immediately, rolling back on failure
     if (targetBooking) {
       setBookings((prev) =>
         prev.map((b) => (b.id === bookingId ? { ...b, status: 'cancelled' } : b))
@@ -256,15 +352,17 @@ export function App() {
         onRegister={handleRegister}
         error={authError}
         loading={authLoading}
+        theme={theme}
+        onToggleTheme={toggleTheme}
       />
     );
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
+    <div className="min-h-screen bg-[var(--surface-canvas)] text-[var(--text-primary)]">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-xl focus:bg-indigo-600 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-xl focus:bg-[var(--color-brand-800)] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
       >
         Skip to main content
       </a>
@@ -272,27 +370,38 @@ export function App() {
       <Navbar
         user={user}
         activeView={activeView}
-        onSelectView={setActiveView}
+        onSelectView={handleSelectView}
         onLogout={handleLogout}
+        theme={theme}
+        onToggleTheme={toggleTheme}
       />
 
       {toast && (
-        <div className="fixed right-4 bottom-4 z-50 max-w-sm">
+        <div className="fixed right-4 bottom-4 left-4 z-50 sm:left-auto sm:max-w-sm">
           <div
             role={toast.type === 'error' ? 'alert' : 'status'}
             aria-live={toast.type === 'error' ? 'assertive' : 'polite'}
-            className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-medium shadow-2xl backdrop-blur ${
+            className="flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-medium shadow-[var(--shadow-modal)] backdrop-blur"
+            style={
               toast.type === 'success'
-                ? 'border-emerald-400/40 bg-emerald-950/95 text-emerald-100'
-                : 'border-rose-400/40 bg-rose-950/95 text-rose-100'
-            }`}
+                ? {
+                    backgroundColor: 'var(--success-bg)',
+                    borderColor: 'var(--success-border)',
+                    color: 'var(--success-text)',
+                  }
+                : {
+                    backgroundColor: 'var(--danger-bg)',
+                    borderColor: 'var(--danger-border)',
+                    color: 'var(--danger-text)',
+                  }
+            }
           >
             <span>{toast.text}</span>
             <button
               type="button"
               aria-label="Dismiss notification"
               onClick={() => setToast(null)}
-              className="rounded-lg p-1 text-current/80 hover:bg-white/10 hover:text-white"
+              className="rounded-lg p-1 text-current opacity-80 transition hover:opacity-100"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -300,37 +409,39 @@ export function App() {
         </div>
       )}
 
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 focus:outline-none"
-      >
+      <main id="main-content" tabIndex={-1} className="focus:outline-none">
         {activeView === 'events' && (
           <EventsDashboard
             events={events}
             loading={loadingEvents}
             onSearch={handleSearch}
             onBookTickets={handleBookTickets}
+            activeFilters={activeSearchParams}
+            isSearchResults={isSearchResults}
           />
         )}
 
         {activeView === 'bookings' && (
-          <MyBookingsPage
-            bookings={bookings}
-            loading={loadingBookings}
-            onCancelBooking={handleCancelBooking}
-            onExploreEvents={() => setActiveView('events')}
-          />
+          <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+            <MyBookingsPage
+              bookings={bookings}
+              loading={loadingBookings}
+              onCancelBooking={handleCancelBooking}
+              onExploreEvents={() => handleSelectView('events')}
+            />
+          </div>
         )}
 
         {activeView === 'admin' && user.role === 'ADMIN' && (
-          <AdminPanel
-            events={adminEvents}
-            onCreateEvent={handleCreateEvent}
-            onUpdateEvent={handleUpdateEvent}
-            onDeleteEvent={handleDeleteEvent}
-            onAddSeats={handleAddSeats}
-          />
+          <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+            <AdminPanel
+              events={adminEvents}
+              onCreateEvent={handleCreateEvent}
+              onUpdateEvent={handleUpdateEvent}
+              onDeleteEvent={handleDeleteEvent}
+              onAddSeats={handleAddSeats}
+            />
+          </div>
         )}
       </main>
     </div>

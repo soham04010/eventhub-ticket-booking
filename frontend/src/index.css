@@ -1,9 +1,137 @@
 @import "tailwindcss";
 
+/* ==========================================================================
+   PassHarbor Design Tokens — Single Source of Truth (Tailwind v4 @theme)
+   ========================================================================== */
+@theme {
+  /* Typography: 1 Display + 1 Body */
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  /* Type Scale */
+  --text-display: 2.25rem;
+  --text-display--line-height: 1.15;
+  --text-h1: 1.75rem;
+  --text-h1--line-height: 1.2;
+  --text-h2: 1.25rem;
+  --text-h2--line-height: 1.3;
+  --text-title: 1.0625rem;
+  --text-title--line-height: 1.35;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.5;
+  --text-caption: 0.8125rem;
+  --text-caption--line-height: 1.4;
+
+  /* Brand Deep Blue Primary Spectrum */
+  --color-brand-950: #07142b;
+  --color-brand-900: #0b2247;
+  --color-brand-800: #11376e;
+  --color-brand-700: #1a4d94;
+  --color-brand-600: #2563eb;
+  --color-brand-500: #3b82f6;
+  --color-brand-100: #dbeafe;
+  --color-brand-50: #eff6ff;
+
+  /* Warm Coral-Orange Action CTA (AA >= 4.5:1 on white) */
+  --color-cta: #c2410c;
+  --color-cta-hover: #9a3412;
+  --color-cta-ring: #fb923c;
+
+  /* Semantic Status Colors */
+  --color-success: #15803d;
+  --color-warning: #b45309;
+  --color-danger: #b91c1c;
+
+  /* Radius Scale */
+  --radius-panel: 1.25rem;
+  --radius-card: 1rem;
+  --radius-control: 0.75rem;
+  --radius-pill: 9999px;
+
+  /* Spacing Rhythm Helpers */
+  --spacing-page-x: 1rem;
+  --spacing-card-pad: 1.25rem;
+  --spacing-section-gap: 1.75rem;
+
+  /* Elevation Shadows */
+  --shadow-card: 0 2px 10px -2px rgb(7 20 43 / 0.08), 0 1px 3px 0 rgb(7 20 43 / 0.05);
+  --shadow-card-hover: 0 14px 30px -10px rgb(7 20 43 / 0.16), 0 4px 10px -4px rgb(7 20 43 / 0.08);
+  --shadow-search-dock: 0 18px 40px -12px rgb(7 20 43 / 0.22), 0 4px 14px -4px rgb(7 20 43 / 0.1);
+  --shadow-modal: 0 24px 50px -12px rgb(7 20 43 / 0.35);
+  --shadow-cta: 0 8px 20px -6px rgb(194 65 12 / 0.45);
+}
+
+/* ==========================================================================
+   Light Theme (Default Marketplace Mode) & Dark Theme Overrides
+   ========================================================================== */
+:root {
+  color-scheme: light;
+  --surface-canvas: #f4f6fa;
+  --surface-card: #ffffff;
+  --surface-subtle: #eef2f7;
+  --surface-elevated: #ffffff;
+  --surface-nav: rgb(255 255 255 / 0.96);
+  --border-subtle: #d8e1ee;
+  --border-strong: #b7c6dc;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --cta-soft: #fff7ed;
+  --cta-soft-text: #9a3412;
+  --success-bg: #dcfce7;
+  --success-border: #86efac;
+  --success-text: #166534;
+  --warning-bg: #fef3c7;
+  --warning-border: #fcd34d;
+  --warning-text: #92400e;
+  --danger-bg: #fee2e2;
+  --danger-border: #fca5a5;
+  --danger-text: #991b1b;
+  --focus-ring: #1d4ed8;
+  --gradient-canopy: linear-gradient(135deg, #07142b 0%, #0f2d5c 52%, #194885 100%);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface-canvas: #060d1a;
+  --surface-card: #0c1729;
+  --surface-subtle: #13223a;
+  --surface-elevated: #101f36;
+  --surface-nav: rgb(6 13 26 / 0.94);
+  --border-subtle: #223554;
+  --border-strong: #324c75;
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --cta-soft: #431407;
+  --cta-soft-text: #fdba74;
+  --success-bg: rgb(22 101 52 / 0.25);
+  --success-border: rgb(74 222 128 / 0.4);
+  --success-text: #86efac;
+  --warning-bg: rgb(146 64 14 / 0.28);
+  --warning-border: rgb(251 191 36 / 0.4);
+  --warning-text: #fde68a;
+  --danger-bg: rgb(153 27 27 / 0.28);
+  --danger-border: rgb(248 113 113 / 0.45);
+  --danger-text: #fecaca;
+  --focus-ring: #60a5fa;
+  --shadow-card: 0 4px 16px -4px rgb(0 0 0 / 0.45);
+  --shadow-search-dock: 0 20px 44px -12px rgb(0 0 0 / 0.65);
+  --gradient-canopy: linear-gradient(135deg, #040b18 0%, #0a2042 52%, #13396e 100%);
+}
+
 @layer base {
   body {
-    background-color: #020617;
-    color: #f1f5f9;
+    font-family: var(--font-sans);
+    background-color: var(--surface-canvas);
+    color: var(--text-primary);
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
   }
 
   button:focus-visible,
@@ -12,9 +140,17 @@
   select:focus-visible,
   textarea:focus-visible,
   [tabindex]:focus-visible {
-    outline: 2px solid #818cf8;
+    outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
   }
+}
+
+.bg-hero-canopy {
+  background-image: var(--gradient-canopy);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 @media (prefers-reduced-motion: reduce) {

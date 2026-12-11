@@ -109,35 +109,35 @@ export function AdminPanel({
   };
 
   const inputClass =
-    'min-h-[44px] w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-400 focus:border-indigo-500';
+    'min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--color-brand-600)]';
 
   return (
     <section aria-labelledby="admin-heading" className="space-y-8">
       <div>
         <h1
           id="admin-heading"
-          className="text-2xl font-bold tracking-tight text-white sm:text-3xl"
+          className="font-display text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl"
         >
           Admin Console
         </h1>
-        <p className="mt-1 text-sm text-slate-300">
+        <p className="mt-1 text-sm text-[var(--text-secondary)]">
           Create new events, update existing details, add seat inventory, or remove listings.
         </p>
       </div>
 
       <form
         onSubmit={handleSubmit}
-        className="rounded-2xl border border-slate-800 bg-slate-900/80 p-6 shadow-xl"
+        className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-6 shadow-[var(--shadow-card)]"
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-white">
+          <h2 className="font-display text-lg font-semibold text-[var(--text-primary)]">
             {editingId ? 'Edit Event' : 'Add New Event'}
           </h2>
           {editingId && (
             <button
               type="button"
               onClick={resetForm}
-              className="min-h-[44px] rounded-lg px-3 text-xs font-semibold text-slate-300 hover:bg-slate-800 hover:text-white"
+              className="min-h-[44px] rounded-lg px-3 text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]"
             >
               Cancel Edit
             </button>
@@ -147,7 +147,12 @@ export function AdminPanel({
         {formError && (
           <div
             role="alert"
-            className="mt-4 rounded-xl border border-rose-500/40 bg-rose-500/15 px-4 py-2.5 text-sm text-rose-100"
+            className="mt-4 rounded-xl border px-4 py-2.5 text-sm font-medium"
+            style={{
+              backgroundColor: 'var(--danger-bg)',
+              borderColor: 'var(--danger-border)',
+              color: 'var(--danger-text)',
+            }}
           >
             {formError}
           </div>
@@ -155,7 +160,10 @@ export function AdminPanel({
 
         <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div>
-            <label htmlFor="admin-code" className="mb-1 block text-xs font-medium text-slate-300">
+            <label
+              htmlFor="admin-code"
+              className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]"
+            >
               Event Code
             </label>
             <input
@@ -170,7 +178,10 @@ export function AdminPanel({
           </div>
 
           <div>
-            <label htmlFor="admin-name" className="mb-1 block text-xs font-medium text-slate-300">
+            <label
+              htmlFor="admin-name"
+              className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]"
+            >
               Event Name
             </label>
             <input
@@ -185,7 +196,10 @@ export function AdminPanel({
           </div>
 
           <div>
-            <label htmlFor="admin-venue" className="mb-1 block text-xs font-medium text-slate-300">
+            <label
+              htmlFor="admin-venue"
+              className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]"
+            >
               Venue
             </label>
             <input
@@ -200,7 +214,10 @@ export function AdminPanel({
           </div>
 
           <div>
-            <label htmlFor="admin-category" className="mb-1 block text-xs font-medium text-slate-300">
+            <label
+              htmlFor="admin-category"
+              className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]"
+            >
               Category
             </label>
             <select
@@ -218,8 +235,11 @@ export function AdminPanel({
           </div>
 
           <div>
-            <label htmlFor="admin-datetime" className="mb-1 block text-xs font-medium text-slate-300">
-              Date & Time
+            <label
+              htmlFor="admin-datetime"
+              className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]"
+            >
+              Date &amp; Time
             </label>
             <input
               id="admin-datetime"
@@ -233,7 +253,10 @@ export function AdminPanel({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="admin-price" className="mb-1 block text-xs font-medium text-slate-300">
+              <label
+                htmlFor="admin-price"
+                className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]"
+              >
                 Ticket Price ($)
               </label>
               <input
@@ -249,7 +272,10 @@ export function AdminPanel({
             </div>
 
             <div>
-              <label htmlFor="admin-seats" className="mb-1 block text-xs font-medium text-slate-300">
+              <label
+                htmlFor="admin-seats"
+                className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]"
+              >
                 Seats Available
               </label>
               <input
@@ -266,7 +292,10 @@ export function AdminPanel({
           </div>
 
           <div className="sm:col-span-2 lg:col-span-3">
-            <label htmlFor="admin-desc" className="mb-1 block text-xs font-medium text-slate-300">
+            <label
+              htmlFor="admin-desc"
+              className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]"
+            >
               Description (Optional)
             </label>
             <input
@@ -284,7 +313,7 @@ export function AdminPanel({
           <button
             type="submit"
             disabled={submitting}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-600/25 transition hover:bg-indigo-500 disabled:opacity-60"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--color-cta)] px-5 py-2.5 font-display text-sm font-bold text-white shadow-[var(--shadow-cta)] transition hover:bg-[var(--color-cta-hover)] disabled:opacity-60"
           >
             <PlusCircle className="h-4 w-4" aria-hidden="true" />
             {submitting
@@ -297,7 +326,7 @@ export function AdminPanel({
       </form>
 
       <div className="space-y-3">
-        <h2 className="text-lg font-semibold text-white">
+        <h2 className="font-display text-lg font-semibold text-[var(--text-primary)]">
           Manage Events ({events.length})
         </h2>
 
@@ -307,24 +336,29 @@ export function AdminPanel({
             return (
               <div
                 key={event.id}
-                className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900/80 p-4 lg:flex-row lg:items-center"
+                className="flex flex-col justify-between gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 shadow-[var(--shadow-card)] lg:flex-row lg:items-center"
               >
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs font-semibold text-indigo-300">
+                    <span className="font-mono text-xs font-semibold text-[var(--color-brand-700)]">
                       {event.eventCode}
                     </span>
-                    <span className="rounded-md bg-slate-800 px-2 py-0.5 text-xs capitalize text-slate-200">
+                    <span className="rounded-md bg-[var(--surface-subtle)] px-2 py-0.5 text-xs font-medium capitalize text-[var(--text-primary)]">
                       {event.category}
                     </span>
-                    <span className="text-xs text-slate-300">
+                    <span className="text-xs text-[var(--text-secondary)]">
                       {formatDateTime(event.dateTime)}
                     </span>
                   </div>
-                  <h3 className="mt-1 font-semibold text-white">{event.name}</h3>
-                  <p className="text-xs text-slate-300">
+                  <h3 className="mt-1 font-display font-semibold text-[var(--text-primary)]">
+                    {event.name}
+                  </h3>
+                  <p className="text-xs text-[var(--text-secondary)]">
                     {event.venue} • {formatCurrency(event.ticketPrice)} •{' '}
-                    <strong className="text-emerald-300">{event.seatsAvailable}</strong> seats left
+                    <strong className="tabular-nums" style={{ color: 'var(--success-text)' }}>
+                      {event.seatsAvailable}
+                    </strong>{' '}
+                    seats left
                   </p>
                 </div>
 
@@ -333,7 +367,12 @@ export function AdminPanel({
                     type="button"
                     aria-label={`+25 seats for ${event.name}`}
                     onClick={() => onAddSeats(event.id, 25)}
-                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-emerald-400/35 bg-emerald-500/15 px-3 py-2 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-3 py-2 text-xs font-semibold transition"
+                    style={{
+                      backgroundColor: 'var(--success-bg)',
+                      borderColor: 'var(--success-border)',
+                      color: 'var(--success-text)',
+                    }}
                   >
                     <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                     +25 Seats
@@ -353,7 +392,7 @@ export function AdminPanel({
                           [event.id]: e.target.value,
                         }))
                       }
-                      className="min-h-[44px] w-20 rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-white placeholder-slate-400"
+                      className="min-h-[44px] w-20 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2.5 py-2 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)]"
                     />
                     <button
                       type="button"
@@ -365,7 +404,7 @@ export function AdminPanel({
                           setCustomSeats((prev) => ({ ...prev, [event.id]: '' }));
                         }
                       }}
-                      className="min-h-[44px] rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-100 hover:bg-slate-700"
+                      className="min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)]"
                     >
                       Add
                     </button>
@@ -375,7 +414,7 @@ export function AdminPanel({
                     type="button"
                     aria-label={`Edit ${event.name}`}
                     onClick={() => startEdit(event)}
-                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-100 transition hover:bg-slate-700"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--border-strong)]"
                   >
                     <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                     Edit
@@ -385,7 +424,12 @@ export function AdminPanel({
                     type="button"
                     aria-label={`Delete ${event.name}`}
                     onClick={() => setPendingDelete(event)}
-                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-rose-500/40 bg-rose-500/15 px-3 py-2 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/25"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-3 py-2 text-xs font-semibold transition"
+                    style={{
+                      backgroundColor: 'var(--danger-bg)',
+                      borderColor: 'var(--danger-border)',
+                      color: 'var(--danger-text)',
+                    }}
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     Delete

@@ -1,71 +1,106 @@
-import { CalendarDays, LogOut, ShieldCheck, Ticket } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  CalendarDays,
+  ChevronDown,
+  LogOut,
+  Moon,
+  ShieldCheck,
+  Sun,
+  Ticket,
+} from 'lucide-react';
+import { ThemeMode } from '../hooks/useTheme';
 import { User } from '../types';
+import { PassHarborLogo } from './PassHarborLogo';
 
 export type ActiveView = 'events' | 'bookings' | 'admin';
 
 interface NavbarProps {
-  user: User;
+  user: User | null;
   activeView: ActiveView;
   onSelectView: (view: ActiveView) => void;
   onLogout: () => void;
+  onSignInClick?: () => void;
+  theme?: ThemeMode;
+  onToggleTheme?: () => void;
 }
 
-function UserControls({
+export function Navbar({
   user,
+  activeView,
+  onSelectView,
   onLogout,
-  className,
-}: {
-  user: User;
-  onLogout: () => void;
-  className: string;
-}) {
-  return (
-    <div className={className}>
-      <div className="hidden text-right sm:block">
-        <p className="text-sm font-medium text-slate-100">{user.name}</p>
-        <p className="text-xs text-slate-400">
-          {user.role === 'ADMIN' ? 'Administrator' : 'Member'}
-        </p>
-      </div>
-      <button
-        type="button"
-        onClick={onLogout}
-        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2 text-xs font-semibold text-slate-100 transition hover:border-slate-600 hover:bg-slate-800"
-      >
-        <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-        Sign Out
-      </button>
-    </div>
-  );
-}
+  onSignInClick,
+  theme = 'light',
+  onToggleTheme,
+}: NavbarProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuContainerRef = useRef<HTMLDivElement>(null);
 
-export function Navbar({ user, activeView, onSelectView, onLogout }: NavbarProps) {
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (
+        menuContainerRef.current &&
+        !menuContainerRef.current.contains(event.target as Node)
+      ) {
+        setMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMenuOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [menuOpen]);
+
   const navBtnClass = (isActive: boolean) =>
-    `inline-flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3.5 py-2 text-sm font-semibold transition ${
+    `inline-flex min-h-[40px] sm:min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold transition ${
       isActive
-        ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/25'
-        : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+        ? 'bg-[var(--color-brand-800)] text-white shadow-sm'
+        : 'text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]'
     }`;
 
-  return (
-    <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-950/90 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-md shadow-indigo-600/25">
-              <Ticket className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <div>
-              <span className="text-lg font-bold tracking-tight text-white">EventPulse</span>
-              <p className="text-xs text-slate-400">Live Ticketing & Reservations</p>
-            </div>
-          </div>
+  const initials = user
+    ? user.name
+        .split(' ')
+        .map((part) => part[0])
+        .filter(Boolean)
+        .slice(0, 2)
+        .join('')
+        .toUpperCase()
+    : '';
 
-          <UserControls user={user} onLogout={onLogout} className="flex items-center gap-3 lg:hidden" />
-        </div>
+  const handleMenuNavigate = (view: ActiveView) => {
+    setMenuOpen(false);
+    onSelectView(view);
+  };
+
+  return (
+    <header
+      className="sticky top-0 z-30 border-b border-[var(--border-subtle)] backdrop-blur-md"
+      style={{ backgroundColor: 'var(--surface-nav)' }}
+    >
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:flex-nowrap sm:gap-4 sm:px-6 lg:px-8">
+        <button
+          type="button"
+          onClick={() => onSelectView('events')}
+          aria-label="PassHarbor Home"
+          className="inline-flex min-h-[44px] items-center rounded-xl pr-2 text-left transition hover:opacity-90"
+        >
+          <PassHarborLogo />
+        </button>
 
         <nav
-          className="flex flex-wrap items-center gap-2"
+          className="order-3 flex w-full items-center gap-1.5 overflow-x-auto border-t border-[var(--border-subtle)] pt-2 sm:order-2 sm:w-auto sm:border-t-0 sm:pt-0"
           aria-label="Primary Navigation"
         >
           <button
@@ -77,21 +112,25 @@ export function Navbar({ user, activeView, onSelectView, onLogout }: NavbarProps
             <CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Upcoming Events</span>
           </button>
-          <button
-            type="button"
-            aria-current={activeView === 'bookings' ? 'page' : undefined}
-            onClick={() => onSelectView('bookings')}
-            className={navBtnClass(activeView === 'bookings')}
-          >
-            <Ticket className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>My Bookings</span>
-          </button>
-          {user.role === 'ADMIN' && (
+
+          {user && (
+            <button
+              type="button"
+              aria-current={activeView === 'bookings' ? 'page' : undefined}
+              onClick={() => onSelectView('bookings')}
+              className={navBtnClass(activeView === 'bookings')}
+            >
+              <Ticket className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>My Bookings</span>
+            </button>
+          )}
+
+          {user?.role === 'ADMIN' && (
             <button
               type="button"
               aria-current={activeView === 'admin' ? 'page' : undefined}
               onClick={() => onSelectView('admin')}
-              className={navBtnClass(activeView === 'admin')}
+              className={`hidden md:inline-flex ${navBtnClass(activeView === 'admin')}`}
             >
               <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Admin Console</span>
@@ -99,7 +138,119 @@ export function Navbar({ user, activeView, onSelectView, onLogout }: NavbarProps
           )}
         </nav>
 
-        <UserControls user={user} onLogout={onLogout} className="hidden items-center gap-3 lg:flex" />
+        <div className="order-2 flex items-center gap-2 sm:order-3">
+          {onToggleTheme && (
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+            >
+              {theme === 'dark' ? (
+                <Sun className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Moon className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
+          )}
+
+          {user ? (
+            <div ref={menuContainerRef} className="relative">
+              <button
+                type="button"
+                aria-label="Account menu"
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen((prev) => !prev)}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2.5 py-1.5 text-left transition hover:border-[var(--border-strong)] hover:bg-[var(--surface-subtle)]"
+              >
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--color-brand-800)] font-display text-xs font-bold text-white">
+                  {initials || 'U'}
+                </span>
+                <span className="hidden text-left sm:block">
+                  <span className="block max-w-[120px] truncate text-xs font-semibold text-[var(--text-primary)]">
+                    {user.name}
+                  </span>
+                  <span className="block text-[11px] text-[var(--text-muted)]">
+                    {user.role === 'ADMIN' ? 'Administrator' : 'Member'}
+                  </span>
+                </span>
+                <ChevronDown
+                  className={`h-4 w-4 shrink-0 text-[var(--text-muted)] transition-transform ${
+                    menuOpen ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {menuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Account menu options"
+                  className="absolute right-0 mt-2 w-56 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-1.5 shadow-[var(--shadow-modal)]"
+                >
+                  <div className="border-b border-[var(--border-subtle)] px-3 py-2">
+                    <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
+                      {user.name}
+                    </p>
+                    <p className="truncate text-xs text-[var(--text-muted)]">{user.email}</p>
+                  </div>
+
+                  <div className="py-1">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => handleMenuNavigate('bookings')}
+                      className="flex min-h-[40px] w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium text-[var(--text-primary)] transition hover:bg-[var(--surface-subtle)]"
+                    >
+                      <Ticket className="h-4 w-4 text-[var(--color-brand-700)]" aria-hidden="true" />
+                      <span>My Bookings</span>
+                    </button>
+
+                    {user.role === 'ADMIN' && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleMenuNavigate('admin')}
+                        className="flex min-h-[40px] w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium text-[var(--text-primary)] transition hover:bg-[var(--surface-subtle)]"
+                      >
+                        <ShieldCheck
+                          className="h-4 w-4 text-[var(--color-brand-700)]"
+                          aria-hidden="true"
+                        />
+                        <span>Admin Console</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="border-t border-[var(--border-subtle)] pt-1">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onLogout();
+                      }}
+                      className="flex min-h-[40px] w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-semibold text-[var(--danger-text)] transition hover:bg-[var(--danger-bg)]"
+                    >
+                      <LogOut className="h-4 w-4" aria-hidden="true" />
+                      <span>Sign Out</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={onSignInClick}
+              className="inline-flex min-h-[44px] items-center whitespace-nowrap rounded-xl bg-[var(--color-cta)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--color-cta-hover)]"
+            >
+              Sign In
+            </button>
+          )}
+        </div>
       </div>
     </header>
   );

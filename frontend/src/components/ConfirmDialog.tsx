@@ -29,27 +29,37 @@ export function ConfirmDialog({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm">
       <div
         ref={dialogRef}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="confirm-dialog-title"
         aria-describedby="confirm-dialog-desc"
-        className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl"
+        className="w-full max-w-md rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-6 shadow-[var(--shadow-modal)]"
       >
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-3">
             <div
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+              style={
                 destructive
-                  ? 'bg-rose-500/20 text-rose-300'
-                  : 'bg-indigo-500/20 text-indigo-300'
-              }`}
+                  ? {
+                      backgroundColor: 'var(--danger-bg)',
+                      color: 'var(--danger-text)',
+                    }
+                  : {
+                      backgroundColor: 'var(--surface-subtle)',
+                      color: 'var(--color-brand-700)',
+                    }
+              }
             >
               <AlertTriangle className="h-5 w-5" aria-hidden="true" />
             </div>
-            <h2 id="confirm-dialog-title" className="text-lg font-bold text-white">
+            <h2
+              id="confirm-dialog-title"
+              className="font-display text-lg font-bold text-[var(--text-primary)]"
+            >
               {title}
             </h2>
           </div>
@@ -57,13 +67,13 @@ export function ConfirmDialog({
             type="button"
             onClick={onCancel}
             aria-label="Close confirmation dialog"
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-slate-300 transition hover:bg-slate-800 hover:text-white"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[var(--text-secondary)] transition hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
-        <p id="confirm-dialog-desc" className="mt-3 text-sm text-slate-300">
+        <p id="confirm-dialog-desc" className="mt-3 text-sm text-[var(--text-secondary)]">
           {description}
         </p>
 
@@ -71,7 +81,7 @@ export function ConfirmDialog({
           <button
             type="button"
             onClick={onCancel}
-            className="min-h-[44px] flex-1 rounded-xl border border-slate-700 bg-slate-800 px-4 py-2.5 text-sm font-semibold text-slate-100 transition hover:bg-slate-700"
+            className="min-h-[44px] flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] transition hover:border-[var(--border-strong)]"
           >
             {cancelLabel}
           </button>
@@ -80,8 +90,8 @@ export function ConfirmDialog({
             onClick={onConfirm}
             className={`min-h-[44px] flex-1 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition ${
               destructive
-                ? 'bg-rose-600 hover:bg-rose-500'
-                : 'bg-indigo-600 hover:bg-indigo-500'
+                ? 'bg-[var(--color-danger)] hover:opacity-90'
+                : 'bg-[var(--color-cta)] hover:bg-[var(--color-cta-hover)]'
             }`}
           >
             {confirmLabel}

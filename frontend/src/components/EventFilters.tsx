@@ -1,20 +1,21 @@
 import { FormEvent, useState } from 'react';
-import { RotateCcw, Search } from 'lucide-react';
+import { Calendar, DollarSign, MapPin, RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
 import { EventSearchParams } from '../api/client';
 import { EVENT_CATEGORIES } from '../utils/format';
 
 interface EventFiltersProps {
   onSearch: (params: EventSearchParams) => void;
+  initialValues?: EventSearchParams;
 }
 
-export function EventFilters({ onSearch }: EventFiltersProps) {
-  const [name, setName] = useState('');
-  const [venue, setVenue] = useState('');
-  const [category, setCategory] = useState('');
-  const [minPrice, setMinPrice] = useState('');
-  const [maxPrice, setMaxPrice] = useState('');
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
+export function EventFilters({ onSearch, initialValues }: EventFiltersProps) {
+  const [name, setName] = useState(initialValues?.name ?? '');
+  const [venue, setVenue] = useState(initialValues?.venue ?? '');
+  const [category, setCategory] = useState(initialValues?.category ?? '');
+  const [startDate, setStartDate] = useState(initialValues?.startDate ?? '');
+  const [endDate, setEndDate] = useState(initialValues?.endDate ?? '');
+  const [maxPrice, setMaxPrice] = useState(initialValues?.maxPrice ?? '');
+  const [mobileExpanded, setMobileExpanded] = useState(false);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -22,10 +23,9 @@ export function EventFilters({ onSearch }: EventFiltersProps) {
       name,
       venue,
       category,
-      minPrice,
-      maxPrice,
       startDate,
       endDate,
+      maxPrice,
     });
   };
 
@@ -33,89 +33,149 @@ export function EventFilters({ onSearch }: EventFiltersProps) {
     setName('');
     setVenue('');
     setCategory('');
-    setMinPrice('');
-    setMaxPrice('');
     setStartDate('');
     setEndDate('');
+    setMaxPrice('');
     onSearch({});
   };
 
   const inputClass =
-    'min-h-[44px] w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder-slate-400 focus:border-indigo-500';
+    'min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] transition focus:border-[var(--color-brand-600)]';
+
+  const pillClass = (active: boolean) =>
+    `inline-flex min-h-[36px] items-center whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs font-semibold capitalize transition ${
+      active
+        ? 'border-[var(--color-brand-800)] bg-[var(--color-brand-800)] text-white shadow-sm'
+        : 'border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
+    }`;
 
   return (
     <form
       onSubmit={handleSubmit}
-      aria-label="Filter upcoming events"
-      className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 shadow-lg"
+      aria-label="Search upcoming events"
+      className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 shadow-[var(--shadow-search-dock)] sm:p-6"
     >
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div>
-          <label htmlFor="filter-name" className="mb-1 block text-xs font-medium text-slate-300">
-            Event Name
+      <div className="mb-4 flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
+        <div
+          role="group"
+          aria-label="Category"
+          className="flex items-center gap-2 overflow-x-auto pb-1"
+        >
+          <button
+            type="button"
+            aria-pressed={category === ''}
+            onClick={() => setCategory('')}
+            className={pillClass(category === '')}
+          >
+            All Categories
+          </button>
+          {EVENT_CATEGORIES.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              aria-pressed={category === cat}
+              onClick={() => setCategory(cat)}
+              className={pillClass(category === cat)}
+            >
+              {cat.charAt(0).toUpperCase() + cat.slice(1)}
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          aria-expanded={mobileExpanded}
+          aria-controls="advanced-search-fields"
+          onClick={() => setMobileExpanded((prev) => !prev)}
+          className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] md:hidden"
+        >
+          <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>{mobileExpanded ? 'Fewer filters' : 'More filters'}</span>
+        </button>
+      </div>
+
+      <div className="grid gap-3 md:grid-cols-12 md:items-end">
+        <div className="md:col-span-3">
+          <label
+            htmlFor="filter-name"
+            className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]"
+          >
+            <Search className="h-3.5 w-3.5 text-[var(--color-brand-700)]" aria-hidden="true" />
+            <span>What</span>
           </label>
           <input
             id="filter-name"
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Search by event name..."
+            placeholder="Event, artist, or keyword..."
             className={inputClass}
           />
         </div>
 
-        <div>
-          <label htmlFor="filter-venue" className="mb-1 block text-xs font-medium text-slate-300">
-            Venue
-          </label>
-          <input
-            id="filter-venue"
-            type="text"
-            value={venue}
-            onChange={(e) => setVenue(e.target.value)}
-            placeholder="Any venue..."
-            className={inputClass}
-          />
-        </div>
-
-        <div>
-          <label htmlFor="filter-category" className="mb-1 block text-xs font-medium text-slate-300">
-            Category
-          </label>
-          <select
-            id="filter-category"
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            className={inputClass}
-          >
-            <option value="">All Categories</option>
-            {EVENT_CATEGORIES.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat.charAt(0).toUpperCase() + cat.slice(1)}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2">
+        <div
+          id="advanced-search-fields"
+          className={`${mobileExpanded ? 'grid' : 'hidden'} gap-3 md:col-span-6 md:grid md:grid-cols-4`}
+        >
           <div>
-            <label htmlFor="filter-min-price" className="mb-1 block text-xs font-medium text-slate-300">
-              Min ($)
+            <label
+              htmlFor="filter-venue"
+              className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]"
+            >
+              <MapPin className="h-3.5 w-3.5 text-[var(--color-brand-700)]" aria-hidden="true" />
+              <span>Where</span>
             </label>
             <input
-              id="filter-min-price"
-              type="number"
-              min="0"
-              step="1"
-              value={minPrice}
-              onChange={(e) => setMinPrice(e.target.value)}
-              placeholder="0"
+              id="filter-venue"
+              type="text"
+              value={venue}
+              onChange={(e) => setVenue(e.target.value)}
+              placeholder="Venue or hall..."
               className={inputClass}
             />
           </div>
+
           <div>
-            <label htmlFor="filter-max-price" className="mb-1 block text-xs font-medium text-slate-300">
-              Max ($)
+            <label
+              htmlFor="filter-start-date"
+              className="mb-1 flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]"
+            >
+              <Calendar className="h-3.5 w-3.5 text-[var(--color-brand-700)]" aria-hidden="true" />
+              <span>From Date</span>
+            </label>
+            <input
+              id="filter-start-date"
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className={inputClass}
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="filter-end-date"
+              className="mb-1 flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]"
+            >
+              <Calendar className="h-3.5 w-3.5 text-[var(--color-brand-700)]" aria-hidden="true" />
+              <span>To Date</span>
+            </label>
+            <input
+              id="filter-end-date"
+              type="date"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              className={inputClass}
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="filter-max-price"
+              className="mb-1 flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]"
+            >
+              <DollarSign className="h-3.5 w-3.5 text-[var(--color-brand-700)]" aria-hidden="true" />
+              <span>Max Price ($)</span>
             </label>
             <input
               id="filter-max-price"
@@ -124,53 +184,29 @@ export function EventFilters({ onSearch }: EventFiltersProps) {
               step="1"
               value={maxPrice}
               onChange={(e) => setMaxPrice(e.target.value)}
-              placeholder="500"
+              placeholder="Any"
               className={inputClass}
             />
           </div>
         </div>
 
-        <div>
-          <label htmlFor="filter-start-date" className="mb-1 block text-xs font-medium text-slate-300">
-            From Date
-          </label>
-          <input
-            id="filter-start-date"
-            type="date"
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-            className={inputClass}
-          />
-        </div>
-
-        <div>
-          <label htmlFor="filter-end-date" className="mb-1 block text-xs font-medium text-slate-300">
-            To Date
-          </label>
-          <input
-            id="filter-end-date"
-            type="date"
-            value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
-            className={inputClass}
-          />
-        </div>
-
-        <div className="flex items-end gap-2 sm:col-span-2">
+        <div className="flex items-center gap-2 md:col-span-3">
           <button
             type="submit"
-            className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-500"
+            className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[var(--color-cta)] px-5 py-2.5 font-display text-sm font-bold text-white shadow-[var(--shadow-cta)] transition hover:bg-[var(--color-cta-hover)]"
           >
-            <Search className="h-4 w-4" aria-hidden="true" />
-            Apply Filters
+            <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Search Events</span>
           </button>
           <button
             type="button"
             onClick={handleReset}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-100 transition hover:bg-slate-700"
+            aria-label="Reset filters"
+            title="Reset filters"
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-sm font-semibold text-[var(--text-primary)] transition hover:border-[var(--border-strong)]"
           >
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
-            Reset
+            <span className="md:sr-only">Reset</span>
           </button>
         </div>
       </div>
