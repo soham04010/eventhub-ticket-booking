@@ -221,9 +221,9 @@ export function FilterSidebar(props: FilterSidebarProps) {
             role="dialog"
             aria-modal="true"
             aria-label="Filter events"
-            className="max-h-[85vh] w-full overflow-y-auto rounded-t-3xl border-t border-[var(--border-subtle)] bg-[var(--surface-card)] p-5 shadow-[var(--shadow-modal)]"
+            className="flex max-h-[85vh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-modal)]"
           >
-            <div className="mb-3 flex items-center justify-between">
+            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-5 py-3.5">
               <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 Refine Events
               </span>
@@ -237,15 +237,19 @@ export function FilterSidebar(props: FilterSidebarProps) {
               </button>
             </div>
 
-            <FilterFields {...props} idPrefix="mobile" />
+            <div className="flex-1 overflow-x-hidden overflow-y-auto p-5">
+              <FilterFields {...props} idPrefix="mobile" />
+            </div>
 
-            <button
-              type="button"
-              onClick={props.onCloseMobile}
-              className="mt-6 min-h-[44px] w-full rounded-xl bg-[var(--color-cta)] py-2.5 font-display text-sm font-bold text-white shadow-[var(--shadow-cta)] transition hover:bg-[var(--color-cta-hover)]"
-            >
-              Show results
-            </button>
+            <div className="border-t border-[var(--border-subtle)] bg-[var(--surface-card)] p-4">
+              <button
+                type="button"
+                onClick={props.onCloseMobile}
+                className="min-h-[44px] w-full rounded-xl bg-[var(--color-cta)] py-2.5 font-display text-sm font-bold text-white shadow-[var(--shadow-cta)] transition hover:bg-[var(--color-cta-hover)]"
+              >
+                Show results
+              </button>
+            </div>
           </div>
         </div>
       )}

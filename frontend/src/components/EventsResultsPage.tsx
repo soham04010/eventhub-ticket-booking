@@ -160,11 +160,11 @@ export function EventsResultsPage({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex w-full min-w-0 flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
             <button
               type="button"
               onClick={() => setMobileFiltersOpen(true)}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] lg:hidden"
+              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 self-start rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] lg:hidden"
             >
               <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
               Filters
@@ -173,7 +173,7 @@ export function EventsResultsPage({
             <div
               role="group"
               aria-label="Sort events"
-              className="no-scrollbar flex items-center gap-1.5 overflow-x-auto"
+              className="flex min-w-0 flex-wrap items-center gap-1.5"
             >
               {SORT_OPTIONS.map((option) => {
                 const active =
