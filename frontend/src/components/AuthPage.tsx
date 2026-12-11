@@ -48,7 +48,7 @@ export function AuthPage({
   const displayedError = validationError || error;
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-x-hidden bg-slate-950 px-4 py-8 sm:py-12">
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-slate-950 px-4 py-8 sm:py-12">
       <div className="pointer-events-none absolute -top-40 left-1/4 h-96 w-96 rounded-full bg-indigo-600/15 blur-3xl" />
 
       <main
