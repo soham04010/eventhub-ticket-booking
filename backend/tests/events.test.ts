@@ -390,12 +390,40 @@ describe('Events API (/api/events)', () => {
       expect(res.body.events[0].eventCode).toBe('SRCH-01');
     });
 
-    it('rejects invalid pagination or sorting params on /api/events/search', async () => {
+    it('rejects invalid pagination, price, or date filters on /api/events/search', async () => {
+      for (const badQuery of [
+        'category=concert&sortBy=invalidCol',
+        'minPrice=-10',
+        'maxPrice=notANumber',
+        'startDate=not-a-date',
+      ]) {
+        const res = await request(ctx.app)
+          .get(`/api/events/search?${badQuery}`)
+          .set('Authorization', `Bearer ${userToken}`);
+        expect(res.status).toBe(400);
+        expect(res.body.error.code).toBe('VALIDATION_ERROR');
+      }
+    });
+
+    it('supports date-only YYYY-MM-DD search bounds covering the full UTC day', async () => {
+      await request(ctx.app)
+        .post('/api/events')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          eventCode: 'DAY-01',
+          name: 'Midday Workshop',
+          venue: 'Studio',
+          category: 'workshop',
+          dateTime: '2028-05-10T14:00:00.000Z',
+          ticketPrice: 40,
+          seatsAvailable: 25,
+        });
+
       const res = await request(ctx.app)
-        .get('/api/events/search?category=concert&sortBy=invalidCol')
+        .get('/api/events/search?startDate=2028-05-10&endDate=2028-05-10')
         .set('Authorization', `Bearer ${userToken}`);
-      expect(res.status).toBe(400);
-      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+      expect(res.status).toBe(200);
+      expect(res.body.events.map((e: { eventCode: string }) => e.eventCode)).toContain('DAY-01');
     });
   });
 
@@ -433,7 +461,7 @@ describe('Events API (/api/events)', () => {
       eventId2 = res2.body.event.id;
     });
 
-    it('updates event details and allows keeping its own eventCode', async () => {
+    it('updates event details including description and allows keeping its own eventCode', async () => {
       const res = await request(ctx.app)
         .put(`/api/events/${eventId1}`)
         .set('Authorization', `Bearer ${adminToken}`)
@@ -441,11 +469,27 @@ describe('Events API (/api/events)', () => {
           eventCode: 'UPD-01',
           name: 'Hamlet Special Edition',
           ticketPrice: 70,
+          description: 'Updated stage production',
         });
 
       expect(res.status).toBe(200);
       expect(res.body.event.name).toBe('Hamlet Special Edition');
       expect(res.body.event.ticketPrice).toBe(70);
+      expect(res.body.event.description).toBe('Updated stage production');
+    });
+
+    it('returns 200 for existing event and 404 EVENT_NOT_FOUND for unknown ID on GET /api/events/:id', async () => {
+      const found = await request(ctx.app)
+        .get(`/api/events/${eventId1}`)
+        .set('Authorization', `Bearer ${userToken}`);
+      expect(found.status).toBe(200);
+      expect(found.body.event.id).toBe(eventId1);
+
+      const missing = await request(ctx.app)
+        .get('/api/events/non-existent-id')
+        .set('Authorization', `Bearer ${userToken}`);
+      expect(missing.status).toBe(404);
+      expect(missing.body.error.code).toBe('EVENT_NOT_FOUND');
     });
 
     it('rejects updating an eventCode to one belonging to another event with 409', async () => {

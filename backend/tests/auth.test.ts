@@ -174,5 +174,22 @@ describe('Auth API (/api/auth)', () => {
         role: 'USER',
       });
     });
+
+    it('returns 404 USER_NOT_FOUND if the token user no longer exists in the database', async () => {
+      const reg = await request(ctx.app).post('/api/auth/register').send({
+        name: 'Deleted User',
+        email: 'deleted@example.com',
+        password: 'Password123!',
+      });
+
+      ctx.db.prepare('DELETE FROM users WHERE id = ?').run(reg.body.user.id);
+
+      const res = await request(ctx.app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${reg.body.token}`);
+
+      expect(res.status).toBe(404);
+      expect(res.body.error.code).toBe('USER_NOT_FOUND');
+    });
   });
 });
