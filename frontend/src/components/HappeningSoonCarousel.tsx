@@ -38,7 +38,7 @@ export function HappeningSoonCarousel({
             type="button"
             aria-label="Scroll happening soon left"
             onClick={() => scrollTrack(-1)}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-primary)] transition hover:border-[var(--border-strong)]"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-primary)] transition hover:border-[var(--border-strong)]"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -46,7 +46,7 @@ export function HappeningSoonCarousel({
             type="button"
             aria-label="Scroll happening soon right"
             onClick={() => scrollTrack(1)}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-primary)] transition hover:border-[var(--border-strong)]"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-primary)] transition hover:border-[var(--border-strong)]"
           >
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -136,7 +136,7 @@ export function HappeningSoonCarousel({
                       : `Reserve tickets for ${event.name}`
                   }
                   onClick={() => onBookClick(event)}
-                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3.5 py-2 font-display text-xs font-bold transition ${
+                  className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 py-2 font-display text-xs font-bold transition ${
                     soldOut
                       ? 'cursor-not-allowed border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-muted)]'
                       : 'bg-[var(--color-cta)] text-white shadow-[var(--shadow-cta)] hover:bg-[var(--color-cta-hover)]'

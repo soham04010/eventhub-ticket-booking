@@ -416,7 +416,7 @@ export function AuthPage({
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                   aria-pressed={showPassword}
-                  className="absolute top-0 right-1 inline-flex h-[44px] min-w-[40px] items-center justify-center rounded-lg text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]"
+                  className="absolute top-0 right-0 inline-flex h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]"
                 >
                   {showPassword ? (
                     <EyeOff className="h-4 w-4" aria-hidden="true" />

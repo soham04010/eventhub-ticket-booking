@@ -110,7 +110,7 @@ export function HorizontalEventCard({
                   e.preventDefault();
                   onOpenEvent(event.id);
                 }}
-                className="hover:underline"
+                className="inline-flex min-h-[44px] items-center hover:underline"
               >
                 {event.name}
               </a>

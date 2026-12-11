@@ -538,7 +538,7 @@ export function AdminPanel({
                         type="button"
                         aria-pressed={active}
                         onClick={() => setStatusFilter(chip.id)}
-                        className={`min-h-[38px] rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                        className={`min-h-[44px] rounded-xl border px-3 py-2 text-xs font-semibold transition ${
                           active
                             ? 'border-[var(--color-brand-800)] bg-[var(--color-brand-800)] text-white shadow-sm'
                             : 'border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -559,7 +559,7 @@ export function AdminPanel({
                     aria-label="Sort events"
                     value={sortOption}
                     onChange={(e) => setSortOption(e.target.value as AdminSortOption)}
-                    className="min-h-[38px] rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] focus:border-[var(--color-brand-600)]"
+                    className="min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] focus:border-[var(--color-brand-600)]"
                   >
                     <option value="dateTime-asc">Date: Soonest</option>
                     <option value="dateTime-desc">Date: Latest</option>
@@ -573,13 +573,13 @@ export function AdminPanel({
               </div>
             </div>
 
-            {/* Events Data Table */}
+            {/* Events Data Table (Responsive stacked cards < lg, full table >= lg) */}
             <div className="overflow-x-auto rounded-xl border border-[var(--border-subtle)]">
               <table
                 aria-label="Events inventory"
-                className="w-full min-w-[780px] border-collapse text-left text-sm"
+                className="w-full border-collapse text-left text-sm lg:min-w-[780px]"
               >
-                <thead className="border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                <thead className="hidden border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] lg:table-header-group">
                   <tr>
                     <th scope="col" className="px-4 py-3">
                       Event
@@ -601,12 +601,12 @@ export function AdminPanel({
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[var(--border-subtle)]">
+                <tbody className="grid gap-3 p-3 md:grid-cols-2 lg:table-row-group lg:divide-y lg:divide-[var(--border-subtle)] lg:p-0">
                   {filteredEvents.length === 0 ? (
-                    <tr>
+                    <tr className="block md:col-span-2 lg:table-row">
                       <td
                         colSpan={6}
-                        className="px-4 py-10 text-center text-sm text-[var(--text-secondary)]"
+                        className="block px-4 py-10 text-center text-sm text-[var(--text-secondary)] lg:table-cell"
                       >
                         <p>No events match your current search or filter criteria.</p>
                         {(searchQuery || statusFilter !== 'all') && (
@@ -616,7 +616,7 @@ export function AdminPanel({
                               setSearchQuery('');
                               setStatusFilter('all');
                             }}
-                            className="mt-3 inline-flex min-h-[38px] items-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-4 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+                            className="mt-3 inline-flex min-h-[44px] items-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)]"
                           >
                             Reset Filters
                           </button>
@@ -649,9 +649,9 @@ export function AdminPanel({
                       return (
                         <tr
                           key={event.id}
-                          className="transition hover:bg-[var(--surface-subtle)]/50"
+                          className="block space-y-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-4 lg:table-row lg:space-y-0 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:transition lg:hover:bg-[var(--surface-subtle)]/50"
                         >
-                          <td className="px-4 py-3.5 align-middle">
+                          <td className="block lg:table-cell lg:px-4 lg:py-3.5 lg:align-middle">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span className="font-mono text-xs font-semibold text-[var(--color-brand-700)] dark:text-blue-300">
                                 {event.eventCode}
@@ -667,22 +667,25 @@ export function AdminPanel({
                             </p>
                           </td>
 
-                          <td className="px-4 py-3.5 align-middle text-xs text-[var(--text-secondary)]">
+                          <td className="block text-xs text-[var(--text-secondary)] lg:table-cell lg:px-4 lg:py-3.5 lg:align-middle">
                             <p className="font-medium text-[var(--text-primary)]">
                               {event.venue}
                             </p>
                             <p className="mt-0.5">{formatDateTime(event.dateTime)}</p>
                           </td>
 
-                          <td className="px-4 py-3.5 align-middle font-display font-bold tabular-nums text-[var(--text-primary)]">
+                          <td className="inline-block pr-4 font-display font-bold tabular-nums text-[var(--text-primary)] lg:table-cell lg:px-4 lg:py-3.5 lg:align-middle">
                             {formatCurrency(event.ticketPrice)}
                           </td>
 
-                          <td className="px-4 py-3.5 align-middle font-display font-bold tabular-nums text-[var(--text-primary)]">
+                          <td className="inline-block font-display font-bold tabular-nums text-[var(--text-primary)] lg:table-cell lg:px-4 lg:py-3.5 lg:align-middle">
+                            <span className="text-xs font-normal text-[var(--text-secondary)] lg:hidden">
+                              Seats:{' '}
+                            </span>
                             {event.seatsAvailable}
                           </td>
 
-                          <td className="px-4 py-3.5 align-middle">
+                          <td className="block lg:table-cell lg:px-4 lg:py-3.5 lg:align-middle">
                             <span
                               className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${statusBadge.className}`}
                             >
@@ -690,13 +693,13 @@ export function AdminPanel({
                             </span>
                           </td>
 
-                          <td className="px-4 py-3.5 align-middle">
-                            <div className="flex flex-wrap items-center justify-end gap-1.5">
+                          <td className="block border-t border-[var(--border-subtle)] pt-3 lg:table-cell lg:border-t-0 lg:px-4 lg:py-3.5 lg:pt-3.5 lg:align-middle">
+                            <div className="flex flex-wrap items-center justify-start gap-2 lg:justify-end">
                               <button
                                 type="button"
                                 aria-label={`+25 seats for ${event.name}`}
                                 onClick={() => onAddSeats(event.id, 25)}
-                                className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition"
+                                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-3 py-2 text-xs font-semibold transition"
                                 style={{
                                   backgroundColor: 'var(--success-bg)',
                                   borderColor: 'var(--success-border)',
@@ -721,7 +724,7 @@ export function AdminPanel({
                                       [event.id]: e.target.value,
                                     }))
                                   }
-                                  className="min-h-[38px] w-16 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2 py-1 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)]"
+                                  className="min-h-[44px] w-16 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2 py-2 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)]"
                                 />
                                 <button
                                   type="button"
@@ -736,7 +739,7 @@ export function AdminPanel({
                                       }));
                                     }
                                   }}
-                                  className="min-h-[38px] rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+                                  className="min-h-[44px] min-w-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)]"
                                 >
                                   Add
                                 </button>
@@ -746,7 +749,7 @@ export function AdminPanel({
                                 type="button"
                                 aria-label={`Edit ${event.name}`}
                                 onClick={() => openEditDrawer(event)}
-                                className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--border-strong)]"
+                                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--border-strong)]"
                               >
                                 <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                                 Edit
@@ -756,7 +759,7 @@ export function AdminPanel({
                                 type="button"
                                 aria-label={`Delete ${event.name}`}
                                 onClick={() => setPendingDelete(event)}
-                                className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition"
+                                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-3 py-2 text-xs font-semibold transition"
                                 style={{
                                   backgroundColor: 'var(--danger-bg)',
                                   borderColor: 'var(--danger-border)',
@@ -935,7 +938,7 @@ export function AdminPanel({
                 type="button"
                 aria-label="Close event drawer"
                 onClick={closeDrawer}
-                className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
@@ -1207,7 +1210,7 @@ export function AdminPanel({
                 </div>
               </div>
 
-              <div className="mt-auto flex items-center justify-end gap-3 border-t border-[var(--border-subtle)] pt-5">
+              <div className="mt-auto flex items-center justify-end gap-3 border-t border-[var(--border-subtle)] pt-5 pb-[env(safe-area-inset-bottom,0px)]">
                 <button
                   type="button"
                   onClick={closeDrawer}

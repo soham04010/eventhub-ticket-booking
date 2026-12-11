@@ -39,7 +39,7 @@ export function PassHarborLogo({ compact = false, onDark = false }: PassHarborLo
         </span>
         {!compact && (
           <span
-            className={`hidden text-[11px] font-medium sm:block ${
+            className={`hidden text-[11px] font-medium lg:block ${
               onDark ? 'text-blue-200' : 'text-[var(--text-muted)]'
             }`}
           >

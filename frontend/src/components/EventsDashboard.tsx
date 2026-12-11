@@ -143,7 +143,7 @@ export function EventsDashboard({
                 <button
                   type="button"
                   onClick={onBrowseAll}
-                  className="text-sm font-semibold text-[var(--color-brand-700)] hover:underline"
+                  className="inline-flex min-h-[44px] items-center rounded-xl px-2 text-sm font-semibold text-[var(--color-brand-700)] hover:underline"
                 >
                   Open full filter view
                 </button>

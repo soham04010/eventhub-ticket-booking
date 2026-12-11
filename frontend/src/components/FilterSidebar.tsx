@@ -46,7 +46,7 @@ function FilterFields({
       : MAX_INR_SLIDER;
 
   const inputClass =
-    'min-h-[42px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--color-brand-600)]';
+    'min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--color-brand-600)]';
 
   return (
     <div className="space-y-5">
@@ -63,7 +63,7 @@ function FilterFields({
         <button
           type="button"
           onClick={onClearAll}
-          className="inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-[var(--color-cta)] transition hover:bg-[var(--cta-soft)]"
+          className="inline-flex min-h-[44px] items-center gap-1 rounded-lg px-3 text-xs font-semibold text-[var(--color-cta)] transition hover:bg-[var(--cta-soft)]"
         >
           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
           Clear all
@@ -102,14 +102,14 @@ function FilterFields({
               <label
                 key={cat}
                 htmlFor={`${idPrefix}-cat-${cat}`}
-                className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3 py-2 text-sm font-medium text-[var(--text-primary)] transition hover:border-[var(--border-strong)]"
+                className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3 py-2 text-sm font-medium text-[var(--text-primary)] transition hover:border-[var(--border-strong)]"
               >
                 <input
                   id={`${idPrefix}-cat-${cat}`}
                   type="checkbox"
                   checked={checked}
                   onChange={() => onToggleCategory(cat)}
-                  className="h-4 w-4 rounded accent-[var(--color-brand-700)]"
+                  className="h-5 w-5 shrink-0 rounded accent-[var(--color-brand-700)]"
                 />
                 <span>{label}</span>
               </label>
@@ -141,7 +141,7 @@ function FilterFields({
           step={100}
           value={sliderNumeric}
           onChange={(e) => onMaxPriceChange(e.target.value)}
-          className="w-full cursor-pointer accent-[var(--color-cta)]"
+          className="h-11 w-full cursor-pointer accent-[var(--color-cta)]"
         />
         <div className="flex justify-between text-[11px] font-medium text-[var(--text-muted)]">
           <span>₹0</span>
@@ -210,7 +210,7 @@ function FilterFields({
       {/* Hide Sold Out Toggle */}
       <label
         htmlFor={`${idPrefix}-hide-sold-out`}
-        className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3.5 py-2.5"
+        className="flex min-h-[44px] cursor-pointer items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3.5 py-2.5"
       >
         <span className="text-sm font-semibold text-[var(--text-primary)]">
           Hide sold out
@@ -221,7 +221,7 @@ function FilterFields({
           role="switch"
           checked={Boolean(params.hideSoldOut)}
           onChange={onToggleHideSoldOut}
-          className="h-4 w-4 rounded accent-[var(--color-cta)]"
+          className="h-5 w-5 shrink-0 rounded accent-[var(--color-cta)]"
         />
       </label>
     </div>
@@ -258,7 +258,7 @@ export function FilterSidebar(props: FilterSidebarProps) {
                 type="button"
                 aria-label="Close filters sheet"
                 onClick={props.onCloseMobile}
-                className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)]"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)]"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
@@ -268,7 +268,7 @@ export function FilterSidebar(props: FilterSidebarProps) {
               <FilterFields {...props} idPrefix="mobile" />
             </div>
 
-            <div className="border-t border-[var(--border-subtle)] bg-[var(--surface-card)] p-4">
+            <div className="border-t border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]">
               <button
                 type="button"
                 onClick={props.onCloseMobile}

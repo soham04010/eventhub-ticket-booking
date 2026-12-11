@@ -89,7 +89,7 @@ export function MyBookingsPage({
                   aria-selected={selected}
                   aria-controls={`bookings-panel-${tab.id}`}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex min-h-[38px] items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition sm:text-sm ${
+                  className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
                     selected
                       ? 'bg-[var(--color-brand-800)] text-white shadow-sm'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'

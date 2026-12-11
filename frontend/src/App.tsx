@@ -597,7 +597,7 @@ export function App() {
       />
 
       {toast && (
-        <div className="fixed right-4 bottom-4 left-4 z-50 sm:left-auto sm:max-w-sm">
+        <div className="fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] left-4 z-50 sm:left-auto sm:max-w-sm md:bottom-4">
           <div
             role={toast.type === 'error' ? 'alert' : 'status'}
             aria-live={toast.type === 'error' ? 'assertive' : 'polite'}
@@ -621,7 +621,7 @@ export function App() {
               type="button"
               aria-label="Dismiss notification"
               onClick={() => setToast(null)}
-              className="rounded-lg p-1 text-current opacity-80 transition hover:opacity-100"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-current opacity-80 transition hover:opacity-100"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -629,7 +629,11 @@ export function App() {
         </div>
       )}
 
-      <main id="main-content" tabIndex={-1} className="focus:outline-none">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] focus:outline-none md:pb-8"
+      >
         {activeView === 'events' && (
           <EventsDashboard
             events={events}
