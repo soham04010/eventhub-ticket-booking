@@ -1,10 +1,14 @@
+import bcrypt from 'bcryptjs';
 import Database from 'better-sqlite3';
+import crypto from 'crypto';
 import { Express } from 'express';
 import fs from 'fs';
+import jwt from 'jsonwebtoken';
 import os from 'os';
 import path from 'path';
 import { createApp } from '../../src/app';
 import { createDatabase } from '../../src/db/database';
+import { UserRole } from '../../src/types';
 
 export interface TestContext {
   app: Express;
@@ -12,6 +16,11 @@ export interface TestContext {
   dbPath: string;
   jwtSecret: string;
   cleanup: () => void;
+  createUserWithToken: (opts?: {
+    name?: string;
+    email?: string;
+    role?: UserRole;
+  }) => { userId: string; email: string; role: UserRole; token: string };
 }
 
 /**
@@ -24,6 +33,26 @@ export function createTestContext(): TestContext {
   const jwtSecret = 'test-jwt-secret-key';
   const app = createApp({ db, jwtSecret });
 
+  const createUserWithToken = (opts?: {
+    name?: string;
+    email?: string;
+    role?: UserRole;
+  }) => {
+    const userId = crypto.randomUUID();
+    const role: UserRole = opts?.role ?? 'USER';
+    const email = (opts?.email ?? `${role.toLowerCase()}-${userId.slice(0, 6)}@example.com`).toLowerCase();
+    const name = opts?.name ?? `${role} Tester`;
+    const passwordHash = bcrypt.hashSync('Password123!', 4);
+
+    db.prepare(
+      `INSERT INTO users (id, name, email, password_hash, role, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    ).run(userId, name, email, passwordHash, role, new Date().toISOString());
+
+    const token = jwt.sign({ userId, email, role }, jwtSecret, { expiresIn: '24h' });
+    return { userId, email, role, token };
+  };
+
   return {
     app,
     db,
@@ -33,5 +62,6 @@ export function createTestContext(): TestContext {
       db.close();
       fs.rmSync(tmpDir, { recursive: true, force: true });
     },
+    createUserWithToken,
   };
 }

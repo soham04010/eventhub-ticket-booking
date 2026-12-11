@@ -8,7 +8,8 @@ import {
   UnauthorizedError,
 } from '../errors/AppError';
 import { UserRepository } from '../repositories/user.repository';
-import { AuthPayload, PublicUser } from '../types';
+import { AuthPayload, PublicUser, User } from '../types';
+import { requireNonEmptyString } from '../utils/validation';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SALT_ROUNDS = 10;
@@ -29,14 +30,11 @@ export class AuthService {
     email?: unknown;
     password?: unknown;
   }): Promise<AuthResult> {
-    const name = typeof input.name === 'string' ? input.name.trim() : '';
-    const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
+    const name = requireNonEmptyString(input.name, 'Name');
+    const email = requireNonEmptyString(input.email, 'Email').toLowerCase();
     const password = typeof input.password === 'string' ? input.password : '';
 
-    if (!name) {
-      throw new BadRequestError('Name is required');
-    }
-    if (!email || !EMAIL_REGEX.test(email)) {
+    if (!EMAIL_REGEX.test(email)) {
       throw new BadRequestError('A valid email address is required');
     }
     if (password.length < 6) {
@@ -58,16 +56,7 @@ export class AuthService {
       createdAt: new Date().toISOString(),
     });
 
-    const token = this.signToken({
-      userId: user.id,
-      email: user.email,
-      role: user.role,
-    });
-
-    return {
-      token,
-      user: this.userRepo.toPublicUser(user),
-    };
+    return this.buildAuthResult(user);
   }
 
   public async login(input: {
@@ -82,25 +71,11 @@ export class AuthService {
     }
 
     const user = this.userRepo.findByEmail(email);
-    if (!user) {
+    if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
       throw new UnauthorizedError('Invalid email or password');
     }
 
-    const isMatch = await bcrypt.compare(password, user.passwordHash);
-    if (!isMatch) {
-      throw new UnauthorizedError('Invalid email or password');
-    }
-
-    const token = this.signToken({
-      userId: user.id,
-      email: user.email,
-      role: user.role,
-    });
-
-    return {
-      token,
-      user: this.userRepo.toPublicUser(user),
-    };
+    return this.buildAuthResult(user);
   }
 
   public getProfile(userId: string): PublicUser {
@@ -111,7 +86,16 @@ export class AuthService {
     return this.userRepo.toPublicUser(user);
   }
 
-  private signToken(payload: AuthPayload): string {
-    return jwt.sign(payload, this.jwtSecret, { expiresIn: '24h' });
+  private buildAuthResult(user: User): AuthResult {
+    const payload: AuthPayload = {
+      userId: user.id,
+      email: user.email,
+      role: user.role,
+    };
+    const token = jwt.sign(payload, this.jwtSecret, { expiresIn: '24h' });
+    return {
+      token,
+      user: this.userRepo.toPublicUser(user),
+    };
   }
 }
