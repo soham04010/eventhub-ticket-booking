@@ -8,6 +8,10 @@ export interface EnvConfig {
   jwtSecret: string;
   databasePath: string;
   corsOrigin: string;
+  authRateLimitWindowMs: number;
+  authRateLimitMax: number;
+  maxLoginAttempts: number;
+  loginLockoutMs: number;
 }
 
 export function getEnvConfig(): EnvConfig {
@@ -17,6 +21,10 @@ export function getEnvConfig(): EnvConfig {
     databasePath:
       process.env.DATABASE_PATH ||
       path.resolve(process.cwd(), 'data', 'event_booking.db'),
-    corsOrigin: process.env.CORS_ORIGIN || '*',
+    corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',
+    authRateLimitWindowMs: Number(process.env.AUTH_RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000,
+    authRateLimitMax: Number(process.env.AUTH_RATE_LIMIT_MAX) || 100,
+    maxLoginAttempts: Number(process.env.MAX_LOGIN_ATTEMPTS) || 5,
+    loginLockoutMs: Number(process.env.LOGIN_LOCKOUT_MS) || 15 * 60 * 1000,
   };
 }

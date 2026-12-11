@@ -1,9 +1,12 @@
 import cors from 'cors';
 import Database from 'better-sqlite3';
 import express, { Express } from 'express';
+import { rateLimit } from 'express-rate-limit';
+import helmet from 'helmet';
 import { AuthController } from './controllers/auth.controller';
 import { BookingController } from './controllers/booking.controller';
 import { EventController } from './controllers/event.controller';
+import { ForbiddenError } from './errors/AppError';
 import { createAuthMiddleware, requireAdmin } from './middleware/auth.middleware';
 import { errorHandler } from './middleware/error.middleware';
 import { BookingRepository } from './repositories/booking.repository';
@@ -22,19 +25,47 @@ export interface AppOptions {
   jwtSecret: string;
   corsOrigin?: string;
   clock?: Clock;
+  authRateLimitWindowMs?: number;
+  authRateLimitMax?: number;
+  maxLoginAttempts?: number;
+  loginLockoutMs?: number;
+}
+
+function parseAllowedOrigins(corsOrigin?: string): Set<string> {
+  const raw = corsOrigin ?? 'http://localhost:5173';
+  return new Set(
+    raw
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean)
+  );
 }
 
 /**
- * Builds and configures the Express application with injected database and configuration.
+ * Builds and configures the Express application with injected database, security middlewares, and configuration.
  */
 export function createApp(options: AppOptions): Express {
   const app = express();
 
+  app.use(helmet());
+
+  const allowedOrigins = parseAllowedOrigins(options.corsOrigin);
   app.use(
     cors({
-      origin: options.corsOrigin || '*',
+      origin(origin, callback) {
+        if (!origin) {
+          callback(null, true);
+          return;
+        }
+        if (allowedOrigins.has(origin)) {
+          callback(null, true);
+          return;
+        }
+        callback(new ForbiddenError('Origin not allowed by CORS', 'CORS_FORBIDDEN'));
+      },
     })
   );
+
   app.use(express.json());
 
   app.get('/api/health', (_req, res) => {
@@ -44,8 +75,27 @@ export function createApp(options: AppOptions): Express {
   const clock: Clock = options.clock ?? (() => new Date());
   const authenticate = createAuthMiddleware(options.jwtSecret);
   const userRepo = new UserRepository(options.db);
-  const authService = new AuthService(userRepo, options.jwtSecret, clock);
+  const authService = new AuthService(userRepo, options.jwtSecret, clock, {
+    maxLoginAttempts: options.maxLoginAttempts,
+    loginLockoutMs: options.loginLockoutMs,
+  });
   const authController = new AuthController(authService);
+
+  const authRateLimiter = rateLimit({
+    windowMs: options.authRateLimitWindowMs ?? 15 * 60 * 1000,
+    limit: options.authRateLimitMax ?? 100,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    handler: (_req, res) => {
+      res.status(429).json({
+        error: {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message: 'Too many authentication requests, please try again later',
+          details: null,
+        },
+      });
+    },
+  });
 
   const eventRepo = new EventRepository(options.db);
   const eventService = new EventService(eventRepo, clock);
@@ -55,7 +105,11 @@ export function createApp(options: AppOptions): Express {
   const bookingService = new BookingService(bookingRepo, clock);
   const bookingController = new BookingController(bookingService);
 
-  app.use('/api/auth', createAuthRouter(authController, authenticate));
+  app.use(
+    '/api/auth',
+    authRateLimiter,
+    createAuthRouter(authController, authenticate)
+  );
   app.use(
     '/api/events',
     createEventRouter(eventController, bookingController, authenticate, requireAdmin)

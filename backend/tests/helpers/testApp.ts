@@ -12,6 +12,11 @@ import { Clock, UserRole } from '../../src/types';
 
 export interface TestContextOptions {
   clock?: Clock;
+  corsOrigin?: string;
+  authRateLimitWindowMs?: number;
+  authRateLimitMax?: number;
+  maxLoginAttempts?: number;
+  loginLockoutMs?: number;
 }
 
 export interface TestContext {
@@ -35,7 +40,16 @@ export function createTestContext(options?: TestContextOptions): TestContext {
   const dbPath = path.join(tmpDir, 'test.db');
   const db = createDatabase(dbPath);
   const jwtSecret = 'test-jwt-secret-key';
-  const app = createApp({ db, jwtSecret, clock: options?.clock });
+  const app = createApp({
+    db,
+    jwtSecret,
+    clock: options?.clock,
+    corsOrigin: options?.corsOrigin,
+    authRateLimitWindowMs: options?.authRateLimitWindowMs,
+    authRateLimitMax: options?.authRateLimitMax,
+    maxLoginAttempts: options?.maxLoginAttempts,
+    loginLockoutMs: options?.loginLockoutMs,
+  });
 
   const createUserWithToken = (opts?: {
     name?: string;

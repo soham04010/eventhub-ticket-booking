@@ -11,6 +11,10 @@ const app = createApp({
   db,
   jwtSecret: config.jwtSecret,
   corsOrigin: config.corsOrigin,
+  authRateLimitWindowMs: config.authRateLimitWindowMs,
+  authRateLimitMax: config.authRateLimitMax,
+  maxLoginAttempts: config.maxLoginAttempts,
+  loginLockoutMs: config.loginLockoutMs,
 });
 
 app.listen(config.port, () => {
