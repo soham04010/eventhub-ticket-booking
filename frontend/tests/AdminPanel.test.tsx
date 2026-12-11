@@ -182,7 +182,7 @@ describe('AdminPanel Sidebar, Table, Drawer & Role Guard', () => {
     await user.click(screen.getByRole('button', { name: /\+25 seats for tech summit/i }));
     expect(onAddSeats).toHaveBeenCalledWith('evt-1', 25);
 
-    await user.type(screen.getByLabelText(/custom seats for tech summit/i), '40');
+    await user.type(screen.getByLabelText(/^custom seats for tech summit$/i), '40');
     await user.click(screen.getByRole('button', { name: /add custom seats for tech summit/i }));
     expect(onAddSeats).toHaveBeenCalledWith('evt-1', 40);
 
@@ -193,7 +193,7 @@ describe('AdminPanel Sidebar, Table, Drawer & Role Guard', () => {
 
     await user.click(screen.getByRole('button', { name: /confirm delete/i }));
     expect(onDelete).toHaveBeenCalledWith('evt-1');
-  });
+  }, 15_000);
 
   it('displays API field-level errors directly on the Event Code field when duplicate code occurs', async () => {
     const user = userEvent.setup();

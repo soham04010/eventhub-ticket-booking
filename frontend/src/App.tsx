@@ -243,6 +243,10 @@ export function App() {
         const { user: currentUser } = await apiClient.me(token);
         if (cancelled) return;
         setUser(currentUser);
+        if (route.view === 'admin' && currentUser.role !== 'ADMIN') {
+          window.history.replaceState({}, '', '/');
+          setActiveView('events');
+        }
         await Promise.all([
           route.view === 'event-detail' && route.eventId
             ? loadEventDetail(token, route.eventId)
@@ -286,6 +290,14 @@ export function App() {
   useEffect(() => {
     const onPopState = () => {
       const next = readRouteStateFromLocation();
+      if (next.view === 'admin' && user?.role !== 'ADMIN') {
+        window.history.replaceState({}, '', '/');
+        setActiveView('events');
+        setIsSearchResults(false);
+        setActiveSearchParams({});
+        setDetailEventId(null);
+        return;
+      }
       setActiveView(next.view);
       setIsSearchResults(next.isResults);
       setActiveSearchParams(next.searchParams);
@@ -299,10 +311,13 @@ export function App() {
 
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, [token, loadSearchedEvents, loadEventDetail]);
+  }, [token, user, loadSearchedEvents, loadEventDetail]);
 
   const handleSelectView = useCallback(
     (view: ActiveView) => {
+      if (view === 'admin' && user?.role !== 'ADMIN') {
+        return;
+      }
       setActiveView(view);
       if (view === 'events') {
         setIsSearchResults(false);
@@ -324,7 +339,7 @@ export function App() {
         window.history.pushState({}, '', '/admin');
       }
     },
-    [token, activeSearchParams, loadEvents, loadSearchedEvents]
+    [token, user, activeSearchParams, loadEvents, loadSearchedEvents]
   );
 
   const completeAuthentication = (res: { token: string; user: User }) => {
@@ -682,6 +697,7 @@ export function App() {
         {activeView === 'admin' && user.role === 'ADMIN' && (
           <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
             <AdminPanel
+              isAdmin={user.role === 'ADMIN'}
               events={adminEvents}
               onCreateEvent={handleCreateEvent}
               onUpdateEvent={handleUpdateEvent}
