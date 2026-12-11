@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3';
+import { Clock } from '../types';
 
 export interface Migration {
   id: string;
@@ -75,7 +76,10 @@ const MIGRATIONS: Migration[] = [
 /**
  * Runs all pending SQLite schema migrations idempotently inside a transaction.
  */
-export function runMigrations(db: Database.Database): void {
+export function runMigrations(
+  db: Database.Database,
+  clock: Clock = () => new Date()
+): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS schema_migrations (
       id TEXT PRIMARY KEY,
@@ -96,7 +100,7 @@ export function runMigrations(db: Database.Database): void {
     for (const migration of MIGRATIONS) {
       if (appliedIds.has(migration.id)) continue;
       migration.up(db);
-      recordMigration.run(migration.id, new Date().toISOString());
+      recordMigration.run(migration.id, clock().toISOString());
     }
   });
 
