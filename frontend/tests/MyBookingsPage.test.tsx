@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { MyBookingsPage } from '../src/components/MyBookingsPage';
@@ -69,7 +69,7 @@ const bookings: BookingItem[] = [
 ];
 
 describe('MyBookingsPage', () => {
-  it('requires confirm dialog before cancelling upcoming confirmed booking and passes axe audit', async () => {
+  it('renders ticket-style cards with date stub, perforated divider, tabs (Upcoming/Past/Cancelled), INR totals, and refund-of-seats cancel dialog', async () => {
     const user = userEvent.setup();
     const onCancel = vi.fn().mockResolvedValue(undefined);
 
@@ -78,14 +78,41 @@ describe('MyBookingsPage', () => {
     );
 
     expect(screen.getByRole('heading', { name: /my bookings/i })).toBeInTheDocument();
+
+    // Tabs for Upcoming / Past / Cancelled
+    const tablist = screen.getByRole('tablist', { name: /booking status tabs/i });
+    const upcomingTab = within(tablist).getByRole('tab', { name: /upcoming/i });
+    const pastTab = within(tablist).getByRole('tab', { name: /past/i });
+    const cancelledTab = within(tablist).getByRole('tab', { name: /cancelled/i });
+
+    expect(upcomingTab).toHaveAttribute('aria-selected', 'true');
+    expect(upcomingTab).toHaveTextContent('1');
+    expect(pastTab).toHaveTextContent('1');
+    expect(cancelledTab).toHaveTextContent('1');
+
+    // Upcoming tab displays ticket-style card with stub, perforated divider, INR price, and green Confirmed badge
     expect(screen.getByText('Upcoming Concert')).toBeInTheDocument();
+    expect(screen.getByText('Main Arena')).toBeInTheDocument();
+    expect(screen.getByText(/2 tickets/i)).toBeInTheDocument();
+    expect(screen.getByText('₹130.00')).toBeInTheDocument();
+    expect(screen.getByTestId('ticket-date-stub-bk-1')).toBeInTheDocument();
+    expect(screen.getByTestId('ticket-divider-bk-1')).toBeInTheDocument();
+    const confirmedBadge = screen.getByText(/^confirmed$/i);
+    expect(confirmedBadge.className).toContain('emerald');
+
+    // Past & Cancelled events are filtered out of Upcoming tab
+    expect(screen.queryByText('Past Theatre')).not.toBeInTheDocument();
+    expect(screen.queryByText('Cancelled Conf')).not.toBeInTheDocument();
+
     await expectNoAxeViolations(container);
 
-    const cancelButtons = screen.getAllByRole('button', { name: /cancel booking/i });
-    expect(cancelButtons).toHaveLength(1);
+    // Cancel button appears on upcoming confirmed card and opens confirm dialog with refund-of-seats rule
+    const cancelBtn = screen.getByRole('button', { name: /cancel booking/i });
+    await user.click(cancelBtn);
 
-    await user.click(cancelButtons[0]);
-    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog).toBeInTheDocument();
+    expect(within(dialog).getByText(/returned to the event's available seats/i)).toBeInTheDocument();
     expect(onCancel).not.toHaveBeenCalled();
 
     // Dismissing dialog does not cancel
@@ -97,6 +124,21 @@ describe('MyBookingsPage', () => {
     await user.click(screen.getByRole('button', { name: /cancel booking/i }));
     await user.click(screen.getByRole('button', { name: /confirm cancel/i }));
     expect(onCancel).toHaveBeenCalledWith('bk-1');
+
+    // Switch to Past tab -> shows past event, NO Cancel button
+    await user.click(pastTab);
+    expect(pastTab).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText('Past Theatre')).toBeInTheDocument();
+    expect(screen.getByText('₹90.00')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /cancel booking/i })).not.toBeInTheDocument();
+
+    // Switch to Cancelled tab -> shows grey Cancelled badge, NO Cancel button
+    await user.click(cancelledTab);
+    expect(cancelledTab).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText('Cancelled Conf')).toBeInTheDocument();
+    const cancelledBadge = screen.getByText(/^cancelled$/i);
+    expect(cancelledBadge.className).toContain('slate');
+    expect(screen.queryByRole('button', { name: /cancel booking/i })).not.toBeInTheDocument();
   });
 
   it('renders accessible loading skeleton and empty state with browse CTA', async () => {

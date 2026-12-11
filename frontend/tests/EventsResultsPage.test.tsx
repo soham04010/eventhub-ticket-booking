@@ -84,7 +84,7 @@ describe('Events Results Page (/events)', () => {
 
     // Horizontal card details & low seat badge + "per ticket"
     expect(screen.getByTestId('category-cover-concert')).toBeInTheDocument();
-    expect(screen.getByText('$65.00')).toBeInTheDocument();
+    expect(screen.getByText('₹65.00')).toBeInTheDocument();
     expect(screen.getAllByText(/per ticket/i)).toHaveLength(2);
     expect(screen.getByText(/only 6 seats left/i)).toBeInTheDocument();
     expect(
@@ -96,7 +96,7 @@ describe('Events Results Page (/events)', () => {
     expect(within(chipsRegion).getByText(/concert/i)).toBeInTheDocument();
     expect(within(chipsRegion).getByText(/sports/i)).toBeInTheDocument();
     expect(within(chipsRegion).getByText(/skyline/i)).toBeInTheDocument();
-    expect(within(chipsRegion).getByText(/\$150/i)).toBeInTheDocument();
+    expect(within(chipsRegion).getByText(/₹150/i)).toBeInTheDocument();
     expect(within(chipsRegion).getByText(/hide sold out/i)).toBeInTheDocument();
 
     // Remove one category chip ("sports") -> keeps "concert" cleanly
@@ -224,23 +224,35 @@ describe('Events Results Page (/events)', () => {
       expect(new URLSearchParams(window.location.search).get('category')).toBe('concert');
     });
 
-    // Change venue + price range slider (debounced)
+    // Change event name (What), venue, date range + INR price range slider
+    const whatInput = within(sidebar).getByLabelText(/event name/i);
+    await user.type(whatInput, 'Synth');
     const venueInput = within(sidebar).getByLabelText(/venue/i);
     await user.type(venueInput, 'Skyline');
+    const fromDateInput = within(sidebar).getByLabelText(/from date/i);
+    fireEvent.change(fromDateInput, { target: { value: '2027-05-01' } });
+    const toDateInput = within(sidebar).getByLabelText(/to date/i);
+    fireEvent.change(toDateInput, { target: { value: '2027-05-31' } });
     const priceSlider = within(sidebar).getByLabelText(/max price/i);
-    fireEvent.change(priceSlider, { target: { value: '180' } });
+    fireEvent.change(priceSlider, { target: { value: '1800' } });
 
     await waitFor(
       () => {
         const qs = new URLSearchParams(window.location.search);
+        expect(qs.get('name')).toBe('Synth');
         expect(qs.get('venue')).toBe('Skyline');
-        expect(qs.get('maxPrice')).toBe('180');
+        expect(qs.get('startDate')).toBe('2027-05-01');
+        expect(qs.get('endDate')).toBe('2027-05-31');
+        expect(qs.get('maxPrice')).toBe('1800');
         expect(
           fetchedUrls.some(
             (u) =>
               u.includes('/api/events/search?') &&
+              u.includes('name=Synth') &&
               u.includes('venue=Skyline') &&
-              u.includes('maxPrice=180')
+              u.includes('startDate=2027-05-01') &&
+              u.includes('endDate=2027-05-31') &&
+              u.includes('maxPrice=1800')
           )
         ).toBe(true);
       },

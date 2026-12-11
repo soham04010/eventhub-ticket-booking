@@ -54,27 +54,27 @@ describe('Event Detail Page (/events/:id)', () => {
 
     expect(decreaseBtn).toBeDisabled();
     expect(increaseBtn).toBeEnabled();
-    expect(screen.getByText(/\$65\.00 × 1 ticket/i)).toBeInTheDocument();
+    expect(screen.getByText(/₹65\.00 × 1 ticket/i)).toBeInTheDocument();
     const bookingAside = screen.getByRole('complementary', {
       name: /ticket booking summary/i,
     });
-    expect(within(bookingAside).getAllByText('$65.00').length).toBeGreaterThanOrEqual(1);
+    expect(within(bookingAside).getAllByText('₹65.00').length).toBeGreaterThanOrEqual(1);
 
     await user.click(increaseBtn);
     expect(decreaseBtn).toBeEnabled();
     expect(increaseBtn).toBeEnabled();
-    expect(screen.getByText(/\$65\.00 × 2 tickets/i)).toBeInTheDocument();
-    expect(screen.getByText('$130.00')).toBeInTheDocument();
+    expect(screen.getByText(/₹65\.00 × 2 tickets/i)).toBeInTheDocument();
+    expect(screen.getByText('₹130.00')).toBeInTheDocument();
 
     await user.click(increaseBtn);
     // Reached max = 3 seatsAvailable -> increase must disable
     expect(increaseBtn).toBeDisabled();
-    expect(screen.getByText(/\$65\.00 × 3 tickets/i)).toBeInTheDocument();
-    expect(screen.getByText('$195.00')).toBeInTheDocument();
+    expect(screen.getByText(/₹65\.00 × 3 tickets/i)).toBeInTheDocument();
+    expect(screen.getByText('₹195.00')).toBeInTheDocument();
 
     await user.click(decreaseBtn);
     expect(increaseBtn).toBeEnabled();
-    expect(screen.getByText('$130.00')).toBeInTheDocument();
+    expect(screen.getByText('₹130.00')).toBeInTheDocument();
 
     await expectNoAxeViolations(container);
   });
@@ -163,7 +163,7 @@ describe('Event Detail Page (/events/:id)', () => {
 
     const confirmation = await screen.findByRole('status');
     expect(within(confirmation).getByText(/bk-ref-2027/i)).toBeInTheDocument();
-    expect(within(confirmation).getByText('$130.00')).toBeInTheDocument();
+    expect(within(confirmation).getByText('₹130.00')).toBeInTheDocument();
 
     await user.click(within(confirmation).getByRole('button', { name: /my bookings/i }));
     expect(onGoToMyBookings).toHaveBeenCalledTimes(1);

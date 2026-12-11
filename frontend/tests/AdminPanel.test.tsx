@@ -87,4 +87,36 @@ describe('AdminPanel', () => {
     await user.click(screen.getByRole('button', { name: /confirm delete/i }));
     expect(onDelete).toHaveBeenCalledWith('evt-1');
   });
+
+  it('allows an admin to create credentials for another admin and displays INR price labels', async () => {
+    const user = userEvent.setup();
+    const onCreateAdmin = vi.fn().mockResolvedValue(undefined);
+
+    const { container } = render(
+      <AdminPanel
+        events={adminEvents}
+        onCreateEvent={vi.fn()}
+        onUpdateEvent={vi.fn()}
+        onDeleteEvent={vi.fn()}
+        onAddSeats={vi.fn()}
+        onCreateAdmin={onCreateAdmin}
+      />
+    );
+
+    expect(screen.getByLabelText(/ticket price \(₹\)/i)).toBeInTheDocument();
+    expect(screen.getByText('₹120.00')).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/admin full name/i), 'Priya Nair');
+    await user.type(screen.getByLabelText(/admin email/i), 'priya@passharbor.com');
+    await user.type(screen.getByLabelText(/admin password/i), 'AdminPass@2027');
+    await user.click(screen.getByRole('button', { name: /create admin/i }));
+
+    expect(onCreateAdmin).toHaveBeenCalledWith({
+      name: 'Priya Nair',
+      email: 'priya@passharbor.com',
+      password: 'AdminPass@2027',
+    });
+
+    await expectNoAxeViolations(container);
+  });
 });

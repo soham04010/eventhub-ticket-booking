@@ -123,7 +123,7 @@ describe('Marketplace Discovery Below Hero', () => {
     expect(document.querySelectorAll('img')).toHaveLength(0);
 
     // Bold price with "per ticket"
-    expect(screen.getByText('$55.00')).toBeInTheDocument();
+    expect(screen.getByText('₹55.00')).toBeInTheDocument();
     expect(screen.getByText(/per ticket/i)).toBeInTheDocument();
 
     // Exact boundary: seatsAvailable === 10 shows "Only 10 seats left"

@@ -111,7 +111,7 @@ describe('EventsDashboard', () => {
     // Max seatsAvailable is 3 -> increase becomes disabled at 3
     expect(increaseBtn).toBeDisabled();
     expect(decreaseBtn).toBeEnabled();
-    expect(screen.getByText(/\$195\.00/)).toBeInTheDocument();
+    expect(screen.getByText(/₹195\.00/)).toBeInTheDocument();
 
     // Focus trap check: Shift+Tab from first focusable wraps to last, Tab from last wraps to first
     const closeBtn = screen.getByRole('button', { name: /close booking modal/i });
