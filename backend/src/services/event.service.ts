@@ -78,7 +78,7 @@ export class EventService {
   public getEventById(id: string): EventEntity {
     const event = this.eventRepo.findById(id);
     if (!event) {
-      throw new NotFoundError('Event not found');
+      throw new NotFoundError('Event not found', 'EVENT_NOT_FOUND', { eventId: id });
     }
     return event;
   }
@@ -94,7 +94,11 @@ export class EventService {
     const description = this.normalizeDescription(input.description);
 
     if (this.eventRepo.findByEventCode(eventCode)) {
-      throw new ConflictError(`An event with event code "${eventCode}" already exists`);
+      throw new ConflictError(
+        `An event with event code "${eventCode}" already exists`,
+        'EVENT_CODE_TAKEN',
+        { eventCode }
+      );
     }
 
     const now = this.clock().toISOString();
@@ -124,7 +128,11 @@ export class EventService {
     if (eventCode.toLowerCase() !== existing.eventCode.toLowerCase()) {
       const conflict = this.eventRepo.findByEventCode(eventCode);
       if (conflict && conflict.id !== id) {
-        throw new ConflictError(`An event with event code "${eventCode}" already exists`);
+        throw new ConflictError(
+          `An event with event code "${eventCode}" already exists`,
+          'EVENT_CODE_TAKEN',
+          { eventCode }
+        );
       }
     }
 
@@ -168,7 +176,7 @@ export class EventService {
   public deleteEvent(id: string): void {
     const deleted = this.eventRepo.delete(id);
     if (!deleted) {
-      throw new NotFoundError('Event not found');
+      throw new NotFoundError('Event not found', 'EVENT_NOT_FOUND', { eventId: id });
     }
   }
 

@@ -44,7 +44,11 @@ export class AuthService {
 
     const existing = this.userRepo.findByEmail(email);
     if (existing) {
-      throw new ConflictError('An account with this email already exists');
+      throw new ConflictError(
+        'An account with this email already exists',
+        'EMAIL_TAKEN',
+        { email }
+      );
     }
 
     const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
@@ -73,7 +77,7 @@ export class AuthService {
 
     const user = this.userRepo.findByEmail(email);
     if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
-      throw new UnauthorizedError('Invalid email or password');
+      throw new UnauthorizedError('Invalid email or password', 'INVALID_CREDENTIALS');
     }
 
     return this.buildAuthResult(user);
@@ -82,7 +86,7 @@ export class AuthService {
   public getProfile(userId: string): PublicUser {
     const user = this.userRepo.findById(userId);
     if (!user) {
-      throw new NotFoundError('User not found');
+      throw new NotFoundError('User not found', 'USER_NOT_FOUND');
     }
     return this.userRepo.toPublicUser(user);
   }

@@ -83,7 +83,7 @@ export class BookingRepository {
   private requireExistingEvent(eventId: string): EventEntity {
     const event = this.eventRepo.findById(eventId);
     if (!event) {
-      throw new NotFoundError('Event not found');
+      throw new NotFoundError('Event not found', 'EVENT_NOT_FOUND', { eventId });
     }
     return event;
   }
@@ -94,7 +94,10 @@ export class BookingRepository {
     errorMessage: string
   ): void {
     if (new Date(event.dateTime).getTime() <= nowMs) {
-      throw new BadRequestError(errorMessage);
+      throw new BadRequestError(errorMessage, 'EVENT_ALREADY_STARTED', {
+        eventId: event.id,
+        dateTime: event.dateTime,
+      });
     }
   }
 
@@ -131,7 +134,13 @@ export class BookingRepository {
 
       if (updateResult.changes === 0) {
         throw new BadRequestError(
-          `Only ${event.seatsAvailable} seat(s) available for this event`
+          `Only ${event.seatsAvailable} seat(s) available for this event`,
+          'INSUFFICIENT_SEATS',
+          {
+            eventId: event.id,
+            requested: params.tickets,
+            available: event.seatsAvailable,
+          }
         );
       }
 
@@ -185,11 +194,17 @@ export class BookingRepository {
         .get(params.bookingId) as BookingRow | undefined;
 
       if (!row) {
-        throw new NotFoundError('Booking not found');
+        throw new NotFoundError('Booking not found', 'BOOKING_NOT_FOUND', {
+          bookingId: params.bookingId,
+        });
       }
 
       if (row.user_id !== params.userId) {
-        throw new ForbiddenError('Only the user who made this booking can cancel it');
+        throw new ForbiddenError(
+          'Only the user who made this booking can cancel it',
+          'BOOKING_FORBIDDEN',
+          { bookingId: params.bookingId }
+        );
       }
 
       const event = this.requireExistingEvent(row.event_id);
@@ -204,7 +219,11 @@ export class BookingRepository {
         .run(row.id);
 
       if (cancelResult.changes === 0) {
-        throw new BadRequestError('Booking is already cancelled');
+        throw new BadRequestError(
+          'Booking is already cancelled',
+          'BOOKING_ALREADY_CANCELLED',
+          { bookingId: row.id }
+        );
       }
 
       this.db

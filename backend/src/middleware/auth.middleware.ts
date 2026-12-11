@@ -52,7 +52,7 @@ export function requireAdmin(
   }
 
   if (req.user.role !== 'ADMIN') {
-    next(new ForbiddenError('Admin privileges are required'));
+    next(new ForbiddenError('Admin privileges are required', 'ADMIN_REQUIRED'));
     return;
   }
 
