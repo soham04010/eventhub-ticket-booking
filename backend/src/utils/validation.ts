@@ -30,21 +30,10 @@ export function requireNonNegativeNumber(value: unknown, fieldName: string): num
   return value;
 }
 
-/**
- * Validates an ISO-8601 date/time string, rejects calendar rollovers (e.g. Feb 30),
- * treats timezone-less strings deterministically as UTC, and normalizes offsets to UTC ISO-8601.
- */
-export function requireIsoDateTime(value: unknown, fieldName: string): string {
-  if (typeof value !== 'string' || !value.trim()) {
-    throw new BadRequestError(`${fieldName} is required`);
-  }
-
-  const trimmed = value.trim();
-  const match = ISO_DATETIME_REGEX.exec(trimmed);
-  if (!match) {
-    throw new BadRequestError(`${fieldName} must be a valid ISO-8601 date and time`);
-  }
-
+function assertValidCalendarDateTime(
+  match: RegExpExecArray,
+  fieldName: string
+): void {
   const year = Number(match[1]);
   const month = Number(match[2]);
   const day = Number(match[3]);
@@ -53,11 +42,11 @@ export function requireIsoDateTime(value: unknown, fieldName: string): string {
   const second = match[6] !== undefined ? Number(match[6]) : 0;
   const tz = match[8];
 
-  const utcCalendarCheck = new Date(Date.UTC(year, month - 1, day));
+  const utcCheck = new Date(Date.UTC(year, month - 1, day));
   if (
-    utcCalendarCheck.getUTCFullYear() !== year ||
-    utcCalendarCheck.getUTCMonth() !== month - 1 ||
-    utcCalendarCheck.getUTCDate() !== day
+    utcCheck.getUTCFullYear() !== year ||
+    utcCheck.getUTCMonth() !== month - 1 ||
+    utcCheck.getUTCDate() !== day
   ) {
     throw new BadRequestError(`${fieldName} must be a valid calendar date`);
   }
@@ -72,18 +61,27 @@ export function requireIsoDateTime(value: unknown, fieldName: string): string {
       throw new BadRequestError(`${fieldName} has an invalid timezone offset`);
     }
   }
+}
 
-  let normalizedInput: string;
-  if (match[4] === undefined) {
-    normalizedInput = `${match[1]}-${match[2]}-${match[3]}T00:00:00.000Z`;
-  } else {
-    const withT = trimmed.replace(' ', 'T');
-    normalizedInput = tz ? withT : `${withT}Z`;
+/**
+ * Validates an ISO-8601 date/time string, rejects calendar rollovers (e.g. Feb 30),
+ * treats timezone-less strings deterministically as UTC, and normalizes offsets to UTC ISO-8601.
+ */
+export function requireIsoDateTime(value: unknown, fieldName: string): string {
+  const trimmed = requireNonEmptyString(value, fieldName);
+  const match = ISO_DATETIME_REGEX.exec(trimmed);
+  if (!match) {
+    throw new BadRequestError(`${fieldName} must be a valid ISO-8601 date and time`);
   }
 
-  const parsed = new Date(normalizedInput);
-  if (Number.isNaN(parsed.getTime())) {
-    throw new BadRequestError(`${fieldName} must be a valid date and time`);
-  }
-  return parsed.toISOString();
+  assertValidCalendarDateTime(match, fieldName);
+
+  const normalizedInput =
+    match[4] === undefined
+      ? `${match[1]}-${match[2]}-${match[3]}T00:00:00.000Z`
+      : match[8]
+        ? trimmed.replace(' ', 'T')
+        : `${trimmed.replace(' ', 'T')}Z`;
+
+  return new Date(normalizedInput).toISOString();
 }
