@@ -86,10 +86,13 @@ test.describe('EventPulse End-to-End Flow (Real Backend + Fresh SQLite)', () => 
     await page.getByLabel(/password/i).fill('Password123!');
     await page.getByRole('button', { name: /sign in/i }).click();
 
-    await expect(page.getByText('Midnight Jazz Showcase')).toBeVisible();
+    const allEventsGrid = page.getByRole('region', { name: /all upcoming events/i });
+    await expect(allEventsGrid.getByText('Midnight Jazz Showcase')).toBeVisible();
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '02-events-dashboard.png') });
 
-    const soldOutButton = page.getByRole('button', { name: /sold out gala.*sold out/i });
+    const soldOutButton = allEventsGrid.getByRole('button', {
+      name: /sold out gala.*sold out/i,
+    });
     await expect(soldOutButton).toBeDisabled();
     await expect(soldOutButton).toHaveAttribute('title', 'Sold out');
 
@@ -100,7 +103,9 @@ test.describe('EventPulse End-to-End Flow (Real Backend + Fresh SQLite)', () => 
 
     await expect(page).toHaveURL(/\/results\?.*name=Midnight\+Jazz.*category=concert/);
     await expect(page.getByRole('heading', { name: /search results/i })).toBeVisible();
-    await expect(page.getByText('Midnight Jazz Showcase')).toBeVisible();
+    await expect(
+      page.getByRole('region', { name: /all upcoming events/i }).getByText('Midnight Jazz Showcase')
+    ).toBeVisible();
     await expect(page.getByText('Sold Out Gala')).toHaveCount(0);
 
     // Open booking modal, increment to 2 tickets, verify live price, confirm booking
@@ -134,9 +139,11 @@ test.describe('EventPulse End-to-End Flow (Real Backend + Fresh SQLite)', () => 
     // 5. Past event button disabled: advance browser clock 3h past Boundary Start Concert's +2h time
     await page.clock.setFixedTime(new Date(Date.now() + 3 * 60 * 60 * 1000));
     await page.reload();
-    const pastEventBtn = page.getByRole('button', {
-      name: /boundary start concert.*event has started/i,
-    });
+    const pastEventBtn = page
+      .getByRole('region', { name: /all upcoming events/i })
+      .getByRole('button', {
+        name: /boundary start concert.*event has started/i,
+      });
     await expect(pastEventBtn).toBeDisabled();
     await expect(pastEventBtn).toHaveAttribute('title', 'Event has started');
   });

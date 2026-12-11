@@ -127,7 +127,7 @@ describe('Hero Floating Search Card & URL Query-String Navigation', () => {
 
     const { container } = render(<App />);
 
-    await screen.findByText('Initial Upcoming Event');
+    await screen.findAllByText('Initial Upcoming Event');
 
     await user.type(screen.getByLabelText(/^what$/i), 'Synthwave');
     await user.type(screen.getByLabelText(/^where$/i), 'Skyline');

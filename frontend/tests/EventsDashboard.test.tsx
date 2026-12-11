@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { EventsDashboard } from '../src/components/EventsDashboard';
@@ -56,11 +56,18 @@ describe('EventsDashboard', () => {
     );
 
     expect(screen.getByRole('heading', { name: /explore upcoming events/i })).toBeInTheDocument();
-    expect(screen.getByText('Midnight Synthwave Live')).toBeInTheDocument();
+    const allEventsRegion = screen.getByRole('region', { name: /all upcoming events/i });
+    expect(within(allEventsRegion).getByText('Midnight Synthwave Live')).toBeInTheDocument();
 
-    const bookBtn = screen.getByRole('button', { name: /book tickets for midnight synthwave live/i });
-    const soldOutBtn = screen.getByRole('button', { name: /sold out acoustic.*sold out/i });
-    const startedBtn = screen.getByRole('button', { name: /started past event.*event has started/i });
+    const bookBtn = within(allEventsRegion).getByRole('button', {
+      name: /book tickets for midnight synthwave live/i,
+    });
+    const soldOutBtn = within(allEventsRegion).getByRole('button', {
+      name: /sold out acoustic.*sold out/i,
+    });
+    const startedBtn = within(allEventsRegion).getByRole('button', {
+      name: /started past event.*event has started/i,
+    });
 
     expect(bookBtn).toBeEnabled();
     expect(soldOutBtn).toBeDisabled();
