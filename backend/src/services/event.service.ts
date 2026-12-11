@@ -1,0 +1,198 @@
+import crypto from 'crypto';
+import { BadRequestError, ConflictError, NotFoundError } from '../errors/AppError';
+import {
+  EventRepository,
+  EventSearchFilters,
+} from '../repositories/event.repository';
+import { EventEntity } from '../types';
+import {
+  requireIsoDateTime,
+  requireNonEmptyString,
+  requireNonNegativeNumber,
+  requireWholeNumber,
+} from '../utils/validation';
+
+export interface CreateEventInput {
+  eventCode?: unknown;
+  name?: unknown;
+  venue?: unknown;
+  category?: unknown;
+  dateTime?: unknown;
+  ticketPrice?: unknown;
+  seatsAvailable?: unknown;
+  description?: unknown;
+}
+
+export type UpdateEventInput = Partial<CreateEventInput>;
+
+export interface SearchEventQuery {
+  name?: string;
+  venue?: string;
+  category?: string;
+  startDate?: string;
+  endDate?: string;
+  minPrice?: string;
+  maxPrice?: string;
+  includePast?: string;
+}
+
+export class EventService {
+  constructor(private readonly eventRepo: EventRepository) {}
+
+  public listEvents(includePast = false): EventEntity[] {
+    return this.eventRepo.findAll({
+      includePast,
+      nowIso: new Date().toISOString(),
+    });
+  }
+
+  public searchEvents(query: SearchEventQuery): EventEntity[] {
+    const filters: EventSearchFilters = {
+      nowIso: new Date().toISOString(),
+      includePast: query.includePast === 'true',
+    };
+
+    if (query.name?.trim()) filters.name = query.name.trim();
+    if (query.venue?.trim()) filters.venue = query.venue.trim();
+    if (query.category?.trim()) filters.category = query.category.trim();
+
+    if (query.startDate?.trim()) {
+      filters.startDate = this.parseDateBound(query.startDate.trim(), 'start');
+    }
+    if (query.endDate?.trim()) {
+      filters.endDate = this.parseDateBound(query.endDate.trim(), 'end');
+    }
+
+    if (query.minPrice !== undefined && query.minPrice !== '') {
+      const parsed = Number(query.minPrice);
+      if (!Number.isFinite(parsed) || parsed < 0) {
+        throw new BadRequestError('minPrice must be a non-negative number');
+      }
+      filters.minPrice = parsed;
+    }
+
+    if (query.maxPrice !== undefined && query.maxPrice !== '') {
+      const parsed = Number(query.maxPrice);
+      if (!Number.isFinite(parsed) || parsed < 0) {
+        throw new BadRequestError('maxPrice must be a non-negative number');
+      }
+      filters.maxPrice = parsed;
+    }
+
+    return this.eventRepo.search(filters);
+  }
+
+  public getEventById(id: string): EventEntity {
+    const event = this.eventRepo.findById(id);
+    if (!event) {
+      throw new NotFoundError('Event not found');
+    }
+    return event;
+  }
+
+  public createEvent(input: CreateEventInput): EventEntity {
+    const eventCode = requireNonEmptyString(input.eventCode, 'Event code');
+    const name = requireNonEmptyString(input.name, 'Event name');
+    const venue = requireNonEmptyString(input.venue, 'Venue');
+    const category = requireNonEmptyString(input.category, 'Category').toLowerCase();
+    const dateTime = requireIsoDateTime(input.dateTime, 'Date and time');
+    const ticketPrice = requireNonNegativeNumber(input.ticketPrice, 'Ticket price');
+    const seatsAvailable = requireWholeNumber(input.seatsAvailable, 'Seats available', 0);
+    const description =
+      typeof input.description === 'string' && input.description.trim()
+        ? input.description.trim()
+        : null;
+
+    if (this.eventRepo.findByEventCode(eventCode)) {
+      throw new ConflictError(`An event with event code "${eventCode}" already exists`);
+    }
+
+    const now = new Date().toISOString();
+    return this.eventRepo.create({
+      id: crypto.randomUUID(),
+      eventCode,
+      name,
+      venue,
+      category,
+      dateTime,
+      ticketPrice,
+      seatsAvailable,
+      description,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+
+  public updateEvent(id: string, input: UpdateEventInput): EventEntity {
+    const existing = this.getEventById(id);
+
+    const eventCode =
+      input.eventCode !== undefined
+        ? requireNonEmptyString(input.eventCode, 'Event code')
+        : existing.eventCode;
+
+    if (eventCode.toLowerCase() !== existing.eventCode.toLowerCase()) {
+      const conflict = this.eventRepo.findByEventCode(eventCode);
+      if (conflict && conflict.id !== id) {
+        throw new ConflictError(`An event with event code "${eventCode}" already exists`);
+      }
+    }
+
+    const updated: EventEntity = {
+      ...existing,
+      eventCode,
+      name:
+        input.name !== undefined
+          ? requireNonEmptyString(input.name, 'Event name')
+          : existing.name,
+      venue:
+        input.venue !== undefined
+          ? requireNonEmptyString(input.venue, 'Venue')
+          : existing.venue,
+      category:
+        input.category !== undefined
+          ? requireNonEmptyString(input.category, 'Category').toLowerCase()
+          : existing.category,
+      dateTime:
+        input.dateTime !== undefined
+          ? requireIsoDateTime(input.dateTime, 'Date and time')
+          : existing.dateTime,
+      ticketPrice:
+        input.ticketPrice !== undefined
+          ? requireNonNegativeNumber(input.ticketPrice, 'Ticket price')
+          : existing.ticketPrice,
+      seatsAvailable:
+        input.seatsAvailable !== undefined
+          ? requireWholeNumber(input.seatsAvailable, 'Seats available', 0)
+          : existing.seatsAvailable,
+      description:
+        input.description !== undefined
+          ? typeof input.description === 'string' && input.description.trim()
+            ? input.description.trim()
+            : null
+          : existing.description,
+      updatedAt: new Date().toISOString(),
+    };
+
+    return this.eventRepo.update(updated);
+  }
+
+  public deleteEvent(id: string): void {
+    const deleted = this.eventRepo.delete(id);
+    if (!deleted) {
+      throw new NotFoundError('Event not found');
+    }
+  }
+
+  private parseDateBound(raw: string, bound: 'start' | 'end'): string {
+    const dateOnlyMatch = /^\d{4}-\d{2}-\d{2}$/.test(raw);
+    const normalized = dateOnlyMatch
+      ? `${raw}${bound === 'start' ? 'T00:00:00.000Z' : 'T23:59:59.999Z'}`
+      : raw;
+    const parsed = new Date(normalized);
+    if (Number.isNaN(parsed.getTime())) {
+      throw new BadRequestError(`Invalid ${bound}Date filter`);
+    }
+    return parsed.toISOString();
+  }
+}
