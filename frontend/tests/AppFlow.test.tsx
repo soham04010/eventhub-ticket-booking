@@ -9,6 +9,8 @@ const futureDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 describe('App Semantic Landmarks & Optimistic Cancellation with Rollback', () => {
   afterEach(() => {
     localStorage.clear();
+    delete document.documentElement.dataset.theme;
+    window.history.replaceState({}, '', '/');
     vi.restoreAllMocks();
   });
 

@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 /* ==========================================================================
    PassHarbor Design Tokens — Single Source of Truth (Tailwind v4 @theme)

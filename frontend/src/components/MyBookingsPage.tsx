@@ -163,13 +163,13 @@ export function MyBookingsPage({
                     </p>
                   </div>
 
-                  <div className="sm:w-40 sm:text-right">
+                  <div className="sm:min-w-[168px] sm:text-right">
                     {canCancel ? (
                       <button
                         type="button"
                         disabled={cancellingId === booking.id}
                         onClick={() => setPendingCancel(booking)}
-                        className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-semibold transition disabled:opacity-50"
+                        className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-4 py-2 text-sm font-semibold transition disabled:opacity-50"
                         style={{
                           backgroundColor: 'var(--danger-bg)',
                           borderColor: 'var(--danger-border)',

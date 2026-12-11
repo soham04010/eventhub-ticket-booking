@@ -27,7 +27,8 @@ test.describe('EventPulse End-to-End Flow (Real Backend + Fresh SQLite)', () => 
 
     // Non-admin user must NOT see Admin Console
     await expect(page.getByRole('button', { name: /admin console/i })).toHaveCount(0);
-    await page.getByRole('button', { name: /sign out/i }).click();
+    await page.getByRole('button', { name: /account menu/i }).click();
+    await page.getByRole('menuitem', { name: /sign out/i }).click();
 
     // 2. Admin logs in and creates upcoming, sold-out, and near-start events
     await page.getByLabel(/email/i).fill('admin@e2e.local');
@@ -77,7 +78,8 @@ test.describe('EventPulse End-to-End Flow (Real Backend + Fresh SQLite)', () => 
     await expect(page.getByText('Boundary Start Concert')).toBeVisible();
 
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '05-admin-console.png') });
-    await page.getByRole('button', { name: /sign out/i }).click();
+    await page.getByRole('button', { name: /account menu/i }).click();
+    await page.getByRole('menuitem', { name: /sign out/i }).click();
 
     // 3. Regular user logs in, verifies sold-out button is disabled, searches, and books 2 tickets
     await page.getByLabel(/email/i).fill('maya@example.com');
@@ -91,11 +93,13 @@ test.describe('EventPulse End-to-End Flow (Real Backend + Fresh SQLite)', () => 
     await expect(soldOutButton).toBeDisabled();
     await expect(soldOutButton).toHaveAttribute('title', 'Sold out');
 
-    // Search for Midnight Jazz Showcase
-    await page.getByPlaceholder(/search by event name/i).fill('Midnight Jazz');
-    await page.getByLabel(/category/i).selectOption('concert');
-    await page.getByRole('button', { name: /apply filters/i }).click();
+    // Search for Midnight Jazz Showcase via floating search card -> /results?name=...&category=concert
+    await page.getByLabel(/^what$/i).fill('Midnight Jazz');
+    await page.getByRole('button', { name: /^concert$/i }).click();
+    await page.getByRole('button', { name: /search events/i }).click();
 
+    await expect(page).toHaveURL(/\/results\?.*name=Midnight\+Jazz.*category=concert/);
+    await expect(page.getByRole('heading', { name: /search results/i })).toBeVisible();
     await expect(page.getByText('Midnight Jazz Showcase')).toBeVisible();
     await expect(page.getByText('Sold Out Gala')).toHaveCount(0);
 
@@ -125,7 +129,6 @@ test.describe('EventPulse End-to-End Flow (Real Backend + Fresh SQLite)', () => 
     await expect(page.getByText('cancelled', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: /upcoming events/i }).click();
-    await page.getByRole('button', { name: /reset/i }).click();
     await expect(page.getByText('10 seats available')).toBeVisible();
 
     // 5. Past event button disabled: advance browser clock 3h past Boundary Start Concert's +2h time
