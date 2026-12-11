@@ -5,7 +5,7 @@ import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createDatabase, initializeSchema } from '../src/db/database';
-import { ensureBootstrapAdmin } from '../src/db/seed';
+import { ensureBootstrapAdmin, seedDatabase } from '../src/db/seed';
 
 interface IndexInfoRow {
   name: string;
@@ -174,5 +174,17 @@ describe('Database Migrations & Low-Level Constraints', () => {
     expect(() =>
       db.prepare('UPDATE bookings SET status = ? WHERE id = ?').run('refunded', bookingId)
     ).toThrow(/CHECK constraint failed/i);
+  });
+
+  it('seeds sample events with neutral descriptions free of volatile availability copy', () => {
+    seedDatabase(db);
+    const rows = db
+      .prepare('SELECT event_code, description FROM events')
+      .all() as Array<{ event_code: string; description: string | null }>;
+
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) {
+      expect(row.description ?? '').not.toMatch(/currently sold out/i);
+    }
   });
 });
