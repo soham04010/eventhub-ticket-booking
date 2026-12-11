@@ -247,5 +247,8 @@ describe('Round 1 Product Design Polish Invariants', () => {
     const row = addSeatsBtn.closest('tr');
     const datePara = row?.querySelector('p.whitespace-nowrap');
     expect(datePara).toBeTruthy();
+
+    const codeBadge = screen.getByText('CON-2027-01');
+    expect(codeBadge.parentElement?.className).toContain('whitespace-nowrap');
   });
 });
