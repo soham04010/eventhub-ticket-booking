@@ -208,6 +208,69 @@ describe('Events API (/api/events)', () => {
       expect(res.body.events).toHaveLength(2);
       expect(res.body.events[0].eventCode).toBe('FUT-01');
       expect(res.body.events[1].eventCode).toBe('FUT-02');
+      expect(res.body.pagination).toEqual({
+        page: 1,
+        limit: 20,
+        total: 2,
+        totalPages: 1,
+      });
+    });
+
+    it('supports pagination, sorting, and total count on GET /api/events', async () => {
+      const items = [
+        { eventCode: 'PG-1', name: 'Bravo', venue: 'V1', category: 'concert', dateTime: futureIso(2), ticketPrice: 100, seatsAvailable: 50 },
+        { eventCode: 'PG-2', name: 'Alpha', venue: 'V2', category: 'concert', dateTime: futureIso(4), ticketPrice: 25, seatsAvailable: 200 },
+        { eventCode: 'PG-3', name: 'Delta', venue: 'V3', category: 'sports', dateTime: futureIso(6), ticketPrice: 75, seatsAvailable: 10 },
+        { eventCode: 'PG-4', name: 'Charlie', venue: 'V4', category: 'theatre', dateTime: futureIso(8), ticketPrice: 50, seatsAvailable: 80 },
+      ];
+      for (const item of items) {
+        await request(ctx.app)
+          .post('/api/events')
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send(item);
+      }
+
+      const page2 = await request(ctx.app)
+        .get('/api/events?page=2&limit=2&sortBy=ticketPrice&sortOrder=desc')
+        .set('Authorization', `Bearer ${userToken}`);
+
+      expect(page2.status).toBe(200);
+      expect(page2.body.pagination).toEqual({
+        page: 2,
+        limit: 2,
+        total: 4,
+        totalPages: 2,
+      });
+      expect(page2.body.events.map((e: { eventCode: string }) => e.eventCode)).toEqual([
+        'PG-4',
+        'PG-2',
+      ]);
+
+      const byName = await request(ctx.app)
+        .get('/api/events?sortBy=name&sortOrder=asc&limit=2&page=1')
+        .set('Authorization', `Bearer ${userToken}`);
+      expect(byName.body.events.map((e: { name: string }) => e.name)).toEqual([
+        'Alpha',
+        'Bravo',
+      ]);
+    });
+
+    it('rejects invalid pagination and sorting query params with 400 VALIDATION_ERROR', async () => {
+      for (const badQuery of [
+        'page=0',
+        'page=-1',
+        'page=abc',
+        'limit=0',
+        'limit=101',
+        'sortBy=passwordHash',
+        'sortOrder=random',
+      ]) {
+        const res = await request(ctx.app)
+          .get(`/api/events?${badQuery}`)
+          .set('Authorization', `Bearer ${userToken}`);
+        expect(res.status).toBe(400);
+        expect(res.body.error.code).toBe('VALIDATION_ERROR');
+      }
     });
   });
 
@@ -290,6 +353,49 @@ describe('Events API (/api/events)', () => {
       expect(byDate.status).toBe(200);
       expect(byDate.body.events).toHaveLength(1);
       expect(byDate.body.events[0].eventCode).toBe('SRCH-02');
+      expect(byDate.body.pagination).toEqual({
+        page: 1,
+        limit: 20,
+        total: 1,
+        totalPages: 1,
+      });
+    });
+
+    it('paginates and sorts search results with filtered total count', async () => {
+      await request(ctx.app)
+        .post('/api/events')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          eventCode: 'SRCH-04',
+          name: 'Symphonic Jazz Night',
+          venue: 'Grand Hall',
+          category: 'concert',
+          dateTime: futureIso(7),
+          ticketPrice: 85,
+          seatsAvailable: 120,
+        });
+
+      const res = await request(ctx.app)
+        .get('/api/events/search?category=concert&page=2&limit=1&sortBy=ticketPrice&sortOrder=desc')
+        .set('Authorization', `Bearer ${userToken}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.pagination).toEqual({
+        page: 2,
+        limit: 1,
+        total: 2,
+        totalPages: 2,
+      });
+      expect(res.body.events).toHaveLength(1);
+      expect(res.body.events[0].eventCode).toBe('SRCH-01');
+    });
+
+    it('rejects invalid pagination or sorting params on /api/events/search', async () => {
+      const res = await request(ctx.app)
+        .get('/api/events/search?category=concert&sortBy=invalidCol')
+        .set('Authorization', `Bearer ${userToken}`);
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
     });
   });
 
