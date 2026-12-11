@@ -63,21 +63,11 @@ export class EventService {
       filters.endDate = this.parseDateBound(query.endDate.trim(), 'end');
     }
 
-    if (query.minPrice !== undefined && query.minPrice !== '') {
-      const parsed = Number(query.minPrice);
-      if (!Number.isFinite(parsed) || parsed < 0) {
-        throw new BadRequestError('minPrice must be a non-negative number');
-      }
-      filters.minPrice = parsed;
-    }
+    const minPrice = this.parseOptionalPrice(query.minPrice, 'minPrice');
+    if (minPrice !== undefined) filters.minPrice = minPrice;
 
-    if (query.maxPrice !== undefined && query.maxPrice !== '') {
-      const parsed = Number(query.maxPrice);
-      if (!Number.isFinite(parsed) || parsed < 0) {
-        throw new BadRequestError('maxPrice must be a non-negative number');
-      }
-      filters.maxPrice = parsed;
-    }
+    const maxPrice = this.parseOptionalPrice(query.maxPrice, 'maxPrice');
+    if (maxPrice !== undefined) filters.maxPrice = maxPrice;
 
     return this.eventRepo.search(filters);
   }
@@ -98,10 +88,7 @@ export class EventService {
     const dateTime = requireIsoDateTime(input.dateTime, 'Date and time');
     const ticketPrice = requireNonNegativeNumber(input.ticketPrice, 'Ticket price');
     const seatsAvailable = requireWholeNumber(input.seatsAvailable, 'Seats available', 0);
-    const description =
-      typeof input.description === 'string' && input.description.trim()
-        ? input.description.trim()
-        : null;
+    const description = this.normalizeDescription(input.description);
 
     if (this.eventRepo.findByEventCode(eventCode)) {
       throw new ConflictError(`An event with event code "${eventCode}" already exists`);
@@ -167,9 +154,7 @@ export class EventService {
           : existing.seatsAvailable,
       description:
         input.description !== undefined
-          ? typeof input.description === 'string' && input.description.trim()
-            ? input.description.trim()
-            : null
+          ? this.normalizeDescription(input.description)
           : existing.description,
       updatedAt: new Date().toISOString(),
     };
@@ -182,6 +167,22 @@ export class EventService {
     if (!deleted) {
       throw new NotFoundError('Event not found');
     }
+  }
+
+  private normalizeDescription(value: unknown): string | null {
+    return typeof value === 'string' && value.trim() ? value.trim() : null;
+  }
+
+  private parseOptionalPrice(
+    raw: string | undefined,
+    fieldName: string
+  ): number | undefined {
+    if (raw === undefined || raw === '') return undefined;
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed) || parsed < 0) {
+      throw new BadRequestError(`${fieldName} must be a non-negative number`);
+    }
+    return parsed;
   }
 
   private parseDateBound(raw: string, bound: 'start' | 'end'): string {
