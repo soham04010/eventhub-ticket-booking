@@ -20,6 +20,16 @@ export interface EventItem {
   description: string | null;
 }
 
+export type EventSortField = 'dateTime' | 'ticketPrice' | 'name' | 'seatsAvailable';
+export type SortOrder = 'asc' | 'desc';
+
+export interface PaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
 export type BookingStatus = 'confirmed' | 'cancelled';
 
 export interface BookingItem {

@@ -9,10 +9,11 @@ import {
 import { AdminPanel } from './components/AdminPanel';
 import { AuthPage } from './components/AuthPage';
 import { EventsDashboard } from './components/EventsDashboard';
+import { EventsResultsPage } from './components/EventsResultsPage';
 import { MyBookingsPage } from './components/MyBookingsPage';
 import { ActiveView, Navbar } from './components/Navbar';
 import { useTheme } from './hooks/useTheme';
-import { BookingItem, EventItem, User } from './types';
+import { BookingItem, EventItem, PaginationMeta, User } from './types';
 import {
   buildSearchQueryString,
   hasSearchFilters,
@@ -38,6 +39,13 @@ function readRouteStateFromLocation(): RouteState {
   if (path === '/admin') {
     return { view: 'admin', isResults: false, searchParams: {} };
   }
+  if (path === '/events') {
+    return {
+      view: 'browse',
+      isResults: true,
+      searchParams: parseSearchQueryString(window.location.search),
+    };
+  }
   if (path === '/results') {
     return {
       view: 'events',
@@ -62,6 +70,12 @@ export function App() {
     initialRoute.searchParams
   );
   const [events, setEvents] = useState<EventItem[]>([]);
+  const [eventsPagination, setEventsPagination] = useState<PaginationMeta>({
+    page: 1,
+    limit: 20,
+    total: 0,
+    totalPages: 1,
+  });
   const [eventsError, setEventsError] = useState<string | null>(null);
   const [adminEvents, setAdminEvents] = useState<EventItem[]>([]);
   const [bookings, setBookings] = useState<BookingItem[]>([]);
@@ -102,8 +116,16 @@ export function App() {
     setLoadingEvents(true);
     setEventsError(null);
     try {
-      const { events: upcoming } = await apiClient.getEvents(authToken, false);
+      const { events: upcoming, pagination } = await apiClient.getEvents(authToken, false);
       setEvents(upcoming);
+      setEventsPagination(
+        pagination ?? {
+          page: 1,
+          limit: 20,
+          total: upcoming.length,
+          totalPages: 1,
+        }
+      );
     } catch (err) {
       setEventsError(
         err instanceof Error ? err.message : 'Unable to load upcoming events'
@@ -122,6 +144,14 @@ export function App() {
           ? await apiClient.searchEvents(authToken, params)
           : await apiClient.getEvents(authToken, false);
         setEvents(res.events);
+        setEventsPagination(
+          res.pagination ?? {
+            page: params.page ?? 1,
+            limit: params.limit ?? 20,
+            total: res.events.length,
+            totalPages: 1,
+          }
+        );
       } catch (err) {
         const message =
           err instanceof Error ? err.message : 'Unable to load upcoming events';
@@ -160,7 +190,7 @@ export function App() {
         if (cancelled) return;
         setUser(currentUser);
         await Promise.all([
-          route.isResults && hasSearchFilters(route.searchParams)
+          (route.view === 'browse' || route.isResults) && hasSearchFilters(route.searchParams)
             ? loadSearchedEvents(token, route.searchParams)
             : loadEvents(token),
           loadBookings(token),
@@ -190,8 +220,8 @@ export function App() {
       setActiveView(next.view);
       setIsSearchResults(next.isResults);
       setActiveSearchParams(next.searchParams);
-      if (token && next.view === 'events') {
-        void loadSearchedEvents(token, next.searchParams);
+      if (token && (next.view === 'events' || next.view === 'browse')) {
+        void loadSearchedEvents(token, next.searchParams).catch(() => {});
       }
     };
 
@@ -209,13 +239,20 @@ export function App() {
         if (token) {
           void loadEvents(token);
         }
+      } else if (view === 'browse') {
+        setIsSearchResults(true);
+        const qs = buildSearchQueryString(activeSearchParams);
+        window.history.pushState({}, '', qs ? `/events?${qs}` : '/events');
+        if (token) {
+          void loadSearchedEvents(token, activeSearchParams).catch(() => {});
+        }
       } else if (view === 'bookings') {
         window.history.pushState({}, '', '/bookings');
       } else if (view === 'admin') {
         window.history.pushState({}, '', '/admin');
       }
     },
-    [token, loadEvents]
+    [token, activeSearchParams, loadEvents, loadSearchedEvents]
   );
 
   const handleLogin = async (payload: { email: string; password: string }) => {
@@ -270,10 +307,28 @@ export function App() {
     }
   };
 
+  const handleBrowseParamsChange = async (params: EventSearchParams) => {
+    const qs = buildSearchQueryString(params);
+    const nextUrl = qs ? `/events?${qs}` : '/events';
+    const parsed = qs ? parseSearchQueryString(qs) : {};
+
+    setActiveView('browse');
+    setIsSearchResults(true);
+    setActiveSearchParams(parsed);
+    window.history.pushState({}, '', nextUrl);
+
+    if (!token) return;
+    try {
+      await loadSearchedEvents(token, parsed);
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'Search failed');
+    }
+  };
+
   const refreshAllData = async () => {
     if (!token || !user) return;
     await Promise.all([
-      isSearchResults
+      activeView === 'browse' || isSearchResults
         ? loadSearchedEvents(token, activeSearchParams)
         : loadEvents(token),
       loadBookings(token),
@@ -434,9 +489,26 @@ export function App() {
                 : loadEvents(token));
             }}
             onSearch={handleSearch}
+            onBrowseAll={() => handleSelectView('browse')}
             onBookTickets={handleBookTickets}
             activeFilters={activeSearchParams}
             isSearchResults={isSearchResults}
+          />
+        )}
+
+        {activeView === 'browse' && (
+          <EventsResultsPage
+            events={events}
+            pagination={eventsPagination}
+            loading={loadingEvents}
+            error={eventsError}
+            onRetry={() => {
+              if (!token) return;
+              void loadSearchedEvents(token, activeSearchParams).catch(() => {});
+            }}
+            params={activeSearchParams}
+            onParamsChange={handleBrowseParamsChange}
+            onBookTickets={handleBookTickets}
           />
         )}
 

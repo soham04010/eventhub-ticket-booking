@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   CalendarDays,
   ChevronDown,
+  Compass,
   LogOut,
   Moon,
   ShieldCheck,
@@ -12,7 +13,7 @@ import { ThemeMode } from '../hooks/useTheme';
 import { User } from '../types';
 import { PassHarborLogo } from './PassHarborLogo';
 
-export type ActiveView = 'events' | 'bookings' | 'admin';
+export type ActiveView = 'events' | 'browse' | 'bookings' | 'admin';
 
 interface NavbarProps {
   user: User | null;
@@ -112,6 +113,18 @@ export function Navbar({
             <CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Upcoming Events</span>
           </button>
+
+          {user && (
+            <button
+              type="button"
+              aria-current={activeView === 'browse' ? 'page' : undefined}
+              onClick={() => onSelectView('browse')}
+              className={navBtnClass(activeView === 'browse')}
+            >
+              <Compass className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Browse Events</span>
+            </button>
+          )}
 
           {user && (
             <button

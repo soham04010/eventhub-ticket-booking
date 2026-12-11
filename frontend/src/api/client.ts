@@ -1,4 +1,11 @@
-import { BookingItem, EventItem, User } from '../types';
+import {
+  BookingItem,
+  EventItem,
+  EventSortField,
+  PaginationMeta,
+  SortOrder,
+  User,
+} from '../types';
 
 const API_BASE = '/api';
 
@@ -74,6 +81,16 @@ export interface EventSearchParams {
   endDate?: string;
   minPrice?: string;
   maxPrice?: string;
+  hideSoldOut?: boolean;
+  page?: number;
+  limit?: number;
+  sortBy?: EventSortField;
+  sortOrder?: SortOrder;
+}
+
+export interface PaginatedEventsResponse {
+  events: EventItem[];
+  pagination?: PaginationMeta;
 }
 
 export interface EventFormPayload {
@@ -150,24 +167,50 @@ export const apiClient = {
     return requestJson<{ user: User }>('/auth/me', {}, token);
   },
 
-  getEvents(token: string, includePast = false) {
-    const qs = includePast ? '?includePast=true' : '';
-    return requestJson<{ events: EventItem[] }>(`/events${qs}`, {}, token);
+  getEvents(token: string, includePast = false, params: EventSearchParams = {}) {
+    const query = new URLSearchParams();
+    if (includePast) query.set('includePast', 'true');
+    if (params.hideSoldOut) query.set('hideSoldOut', 'true');
+    if (params.page && params.page > 1) query.set('page', String(params.page));
+    if (params.limit) query.set('limit', String(params.limit));
+    if (params.sortBy) query.set('sortBy', params.sortBy);
+    if (params.sortOrder) query.set('sortOrder', params.sortOrder);
+    const qs = query.toString();
+    return requestJson<PaginatedEventsResponse>(qs ? `/events?${qs}` : '/events', {}, token);
   },
 
   searchEvents(token: string, params: EventSearchParams) {
     const query = new URLSearchParams();
-    Object.entries(params).forEach(([key, value]) => {
-      if (value !== undefined && String(value).trim() !== '') {
-        query.set(key, String(value).trim());
+    const filterKeys: Array<keyof EventSearchParams> = [
+      'name',
+      'venue',
+      'category',
+      'startDate',
+      'endDate',
+      'minPrice',
+      'maxPrice',
+    ];
+    let hasSearchCriteria = false;
+    for (const key of filterKeys) {
+      const value = params[key];
+      if (typeof value === 'string' && value.trim() !== '') {
+        query.set(key, value.trim());
+        hasSearchCriteria = true;
       }
-    });
+    }
+    if (params.hideSoldOut) query.set('hideSoldOut', 'true');
+    if (params.page && params.page > 1) query.set('page', String(params.page));
+    if (params.limit) query.set('limit', String(params.limit));
+    if (params.sortBy) query.set('sortBy', params.sortBy);
+    if (params.sortOrder) query.set('sortOrder', params.sortOrder);
+
     const qs = query.toString();
-    return requestJson<{ events: EventItem[] }>(
-      qs ? `/events/search?${qs}` : '/events',
-      {},
-      token
-    );
+    const path = hasSearchCriteria
+      ? `/events/search?${qs}`
+      : qs
+        ? `/events?${qs}`
+        : '/events';
+    return requestJson<PaginatedEventsResponse>(path, {}, token);
   },
 
   createEvent(token: string, payload: EventFormPayload) {

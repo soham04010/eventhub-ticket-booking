@@ -87,7 +87,9 @@ describe('Events Results Page (/events)', () => {
     expect(screen.getByText('$65.00')).toBeInTheDocument();
     expect(screen.getAllByText(/per ticket/i)).toHaveLength(2);
     expect(screen.getByText(/only 6 seats left/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /sold out/i })).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: /city championship match — sold out/i })
+    ).toBeDisabled();
 
     // Active filter chips rendered & individually removable
     const chipsRegion = screen.getByRole('region', { name: /active filters/i });

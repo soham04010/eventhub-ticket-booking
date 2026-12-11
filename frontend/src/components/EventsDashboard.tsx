@@ -16,6 +16,7 @@ interface EventsDashboardProps {
   error?: string | null;
   onRetry?: () => void;
   onSearch: (params: EventSearchParams) => void;
+  onBrowseAll?: () => void;
   onBookTickets: (eventId: string, tickets: number) => Promise<void>;
   activeFilters?: EventSearchParams;
   isSearchResults?: boolean;
@@ -27,6 +28,7 @@ export function EventsDashboard({
   error = null,
   onRetry,
   onSearch,
+  onBrowseAll,
   onBookTickets,
   activeFilters,
   isSearchResults = false,
@@ -131,10 +133,19 @@ export function EventsDashboard({
               </button>
             </div>
           ) : (
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <h2 className="font-display text-lg font-bold text-[var(--text-primary)] sm:text-xl">
                 All Upcoming Events
               </h2>
+              {onBrowseAll && (
+                <button
+                  type="button"
+                  onClick={onBrowseAll}
+                  className="text-sm font-semibold text-[var(--color-brand-700)] hover:underline"
+                >
+                  Open full filter view
+                </button>
+              )}
             </div>
           )}
 
