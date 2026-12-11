@@ -145,9 +145,9 @@ describe('EventsDashboard', () => {
     await user.click(screen.getByRole('button', { name: /clear filters/i }));
     expect(onSearch).toHaveBeenCalledWith({});
 
-    await user.type(screen.getByPlaceholderText(/search by event name/i), 'Synthwave');
-    await user.selectOptions(screen.getByLabelText(/category/i), 'concert');
-    await user.click(screen.getByRole('button', { name: /apply filters/i }));
+    await user.type(screen.getByLabelText(/^what$/i), 'Synthwave');
+    await user.click(screen.getByRole('button', { name: /^concert$/i }));
+    await user.click(screen.getByRole('button', { name: /search events/i }));
 
     expect(onSearch).toHaveBeenCalledWith(
       expect.objectContaining({
