@@ -335,6 +335,52 @@ describe('Events API (/api/events)', () => {
       expect(byCategory.body.events[0].eventCode).toBe('SRCH-03');
     });
 
+    it('filters by comma-separated categories and excludes sold-out events when hideSoldOut=true', async () => {
+      await request(ctx.app)
+        .post('/api/events')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          eventCode: 'SRCH-04',
+          name: 'Sold Out Acoustic',
+          venue: 'Pier Lounge',
+          category: 'concert',
+          dateTime: futureIso(8),
+          ticketPrice: 40,
+          seatsAvailable: 0,
+        });
+
+      const multiCat = await request(ctx.app)
+        .get('/api/events/search?category=concert,sports')
+        .set('Authorization', `Bearer ${userToken}`);
+      expect(multiCat.status).toBe(200);
+      expect(multiCat.body.events.map((e: { eventCode: string }) => e.eventCode)).toEqual([
+        'SRCH-01',
+        'SRCH-04',
+        'SRCH-03',
+      ]);
+      expect(multiCat.body.pagination.total).toBe(3);
+
+      const hideSoldOut = await request(ctx.app)
+        .get('/api/events/search?category=concert,sports&hideSoldOut=true')
+        .set('Authorization', `Bearer ${userToken}`);
+      expect(hideSoldOut.status).toBe(200);
+      expect(hideSoldOut.body.events.map((e: { eventCode: string }) => e.eventCode)).toEqual([
+        'SRCH-01',
+        'SRCH-03',
+      ]);
+      expect(hideSoldOut.body.pagination.total).toBe(2);
+
+      const listHideSoldOut = await request(ctx.app)
+        .get('/api/events?hideSoldOut=true')
+        .set('Authorization', `Bearer ${userToken}`);
+      expect(listHideSoldOut.status).toBe(200);
+      expect(
+        listHideSoldOut.body.events.some(
+          (e: { eventCode: string }) => e.eventCode === 'SRCH-04'
+        )
+      ).toBe(false);
+    });
+
     it('filters by price range and date range', async () => {
       const byPrice = await request(ctx.app)
         .get('/api/events/search?minPrice=50&maxPrice=150')
