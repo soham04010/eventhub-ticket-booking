@@ -448,60 +448,60 @@ export function EventDetailPage({
                 </div>
               )}
 
-              <div className="flex items-center justify-between gap-2 lg:block lg:space-y-3">
-                <div className="shrink-0">
-                  <label
-                    htmlFor="detail-ticket-count"
-                    className="sr-only lg:not-sr-only lg:mb-1.5 lg:block lg:text-xs lg:font-semibold lg:uppercase lg:tracking-wider lg:text-[var(--text-secondary)]"
-                  >
-                    Tickets
-                  </label>
-                  <div className="flex items-center gap-1.5 lg:gap-2">
-                    <button
-                      type="button"
-                      aria-label="Decrease tickets"
-                      disabled={disabled || validTicketCount <= 1 || submitting}
-                      onClick={() => stepTickets(-1)}
-                      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-primary)] transition hover:border-[var(--border-strong)] disabled:cursor-not-allowed disabled:opacity-40"
+              <div className="space-y-2.5 lg:space-y-3">
+                <div className="flex items-center justify-between gap-3 lg:block lg:space-y-3">
+                  <div className="shrink-0">
+                    <label
+                      htmlFor="detail-ticket-count"
+                      className="sr-only lg:not-sr-only lg:mb-1.5 lg:block lg:text-xs lg:font-semibold lg:uppercase lg:tracking-wider lg:text-[var(--text-secondary)]"
                     >
-                      <Minus className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                    <input
-                      id="detail-ticket-count"
-                      type="number"
-                      min={1}
-                      max={Math.max(1, activeEvent.seatsAvailable)}
-                      step={1}
-                      disabled={disabled || submitting}
-                      value={ticketsInput}
-                      onChange={(e) => {
-                        setTicketsInput(e.target.value);
-                        setBookError(null);
-                      }}
-                      className="min-h-[44px] w-14 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2 py-2 text-center font-display text-base font-bold tabular-nums text-[var(--text-primary)] disabled:opacity-50 lg:w-full lg:px-3"
-                    />
-                    <button
-                      type="button"
-                      aria-label="Increase tickets"
-                      disabled={
-                        disabled ||
-                        validTicketCount >= activeEvent.seatsAvailable ||
-                        submitting
-                      }
-                      onClick={() => stepTickets(1)}
-                      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-primary)] transition hover:border-[var(--border-strong)] disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      <Plus className="h-4 w-4" aria-hidden="true" />
-                    </button>
+                      Tickets
+                    </label>
+                    <div className="flex items-center gap-1.5 lg:gap-2">
+                      <button
+                        type="button"
+                        aria-label="Decrease tickets"
+                        disabled={disabled || validTicketCount <= 1 || submitting}
+                        onClick={() => stepTickets(-1)}
+                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-primary)] transition hover:border-[var(--border-strong)] disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <Minus className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                      <input
+                        id="detail-ticket-count"
+                        type="number"
+                        min={1}
+                        max={Math.max(1, activeEvent.seatsAvailable)}
+                        step={1}
+                        disabled={disabled || submitting}
+                        value={ticketsInput}
+                        onChange={(e) => {
+                          setTicketsInput(e.target.value);
+                          setBookError(null);
+                        }}
+                        className="min-h-[44px] w-12 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-1.5 py-2 text-center font-display text-base font-bold tabular-nums text-[var(--text-primary)] disabled:opacity-50 lg:w-full lg:px-3"
+                      />
+                      <button
+                        type="button"
+                        aria-label="Increase tickets"
+                        disabled={
+                          disabled ||
+                          validTicketCount >= activeEvent.seatsAvailable ||
+                          submitting
+                        }
+                        onClick={() => stepTickets(1)}
+                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-primary)] transition hover:border-[var(--border-strong)] disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <Plus className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
-                </div>
 
-                <div className="flex flex-1 items-center justify-end gap-2 lg:block lg:space-y-3">
                   <div
                     aria-live="polite"
-                    className="text-right lg:flex lg:items-center lg:justify-between lg:rounded-xl lg:border lg:border-[var(--border-subtle)] lg:bg-[var(--surface-canvas)] lg:px-3.5 lg:py-3 lg:text-sm"
+                    className="min-w-0 text-right lg:flex lg:items-center lg:justify-between lg:rounded-xl lg:border lg:border-[var(--border-subtle)] lg:bg-[var(--surface-canvas)] lg:px-3.5 lg:py-3 lg:text-sm"
                   >
-                    <span className="block text-[11px] text-[var(--text-secondary)] lg:text-sm">
+                    <span className="block truncate text-xs text-[var(--text-secondary)] lg:text-sm">
                       {formatCurrency(activeEvent.ticketPrice)} × {validTicketCount}{' '}
                       {validTicketCount === 1 ? 'ticket' : 'tickets'}
                     </span>
@@ -509,29 +509,29 @@ export function EventDetailPage({
                       {formatCurrency(validTicketCount * activeEvent.ticketPrice)}
                     </strong>
                   </div>
-
-                  <button
-                    type="submit"
-                    disabled={disabled || submitting}
-                    title={disabled ? disabledReason : undefined}
-                    aria-describedby={disabled ? reasonId : undefined}
-                    aria-label={disabled ? disabledReason : 'Book Tickets'}
-                    className={`inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-display text-sm font-bold transition lg:w-full ${
-                      disabled
-                        ? 'cursor-not-allowed border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-muted)]'
-                        : 'bg-[var(--color-cta)] text-white shadow-[var(--shadow-cta)] hover:bg-[var(--color-cta-hover)] disabled:opacity-60'
-                    }`}
-                  >
-                    <Ticket className="h-4 w-4" aria-hidden="true" />
-                    <span>
-                      {submitting
-                        ? 'Booking...'
-                        : disabled
-                          ? disabledReason
-                          : 'Book Tickets'}
-                    </span>
-                  </button>
                 </div>
+
+                <button
+                  type="submit"
+                  disabled={disabled || submitting}
+                  title={disabled ? disabledReason : undefined}
+                  aria-describedby={disabled ? reasonId : undefined}
+                  aria-label={disabled ? disabledReason : 'Book Tickets'}
+                  className={`inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-display text-sm font-bold transition ${
+                    disabled
+                      ? 'cursor-not-allowed border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-muted)]'
+                      : 'bg-[var(--color-cta)] text-white shadow-[var(--shadow-cta)] hover:bg-[var(--color-cta-hover)] disabled:opacity-60'
+                  }`}
+                >
+                  <Ticket className="h-4 w-4" aria-hidden="true" />
+                  <span>
+                    {submitting
+                      ? 'Booking...'
+                      : disabled
+                        ? disabledReason
+                        : 'Book Tickets'}
+                  </span>
+                </button>
               </div>
 
               {disabled && (

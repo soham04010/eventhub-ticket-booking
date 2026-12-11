@@ -214,6 +214,7 @@ describe('Mobile Bottom Navigation, >=44px Tap Targets & Safe-Area Support', () 
       />
     );
     assertMin44Class(screen.getByRole('button', { name: /^all$/i }));
+    expect(screen.getByRole('button', { name: /^all$/i }).className).toContain('min-w-[44px]');
     assertMin44Class(screen.getByLabelText(/sort events/i));
     assertMin44Class(screen.getByRole('button', { name: /\+25 seats for midnight synthwave live/i }));
     assertMin44Class(screen.getByRole('button', { name: /edit midnight synthwave live/i }));

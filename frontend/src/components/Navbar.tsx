@@ -72,8 +72,8 @@ export function Navbar({
     };
   }, [menuOpen]);
 
-  const navBtnClass = (isActive: boolean) =>
-    `inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 lg:px-3 py-2 text-xs lg:text-sm font-semibold transition ${
+  const navBtnClass = (isActive: boolean, displayClass = 'inline-flex') =>
+    `${displayClass} min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 lg:px-3 py-2 text-xs lg:text-sm font-semibold transition ${
       isActive
         ? 'bg-[var(--color-brand-800)] text-white shadow-sm'
         : 'text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]'
@@ -167,7 +167,7 @@ export function Navbar({
                 type="button"
                 aria-current={activeView === 'admin' ? 'page' : undefined}
                 onClick={() => onSelectView('admin')}
-                className={`hidden lg:inline-flex ${navBtnClass(activeView === 'admin')}`}
+                className={navBtnClass(activeView === 'admin', 'hidden lg:inline-flex')}
               >
                 <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>Admin Console</span>

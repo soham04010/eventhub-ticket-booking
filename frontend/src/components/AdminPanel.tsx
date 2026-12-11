@@ -538,7 +538,7 @@ export function AdminPanel({
                         type="button"
                         aria-pressed={active}
                         onClick={() => setStatusFilter(chip.id)}
-                        className={`min-h-[44px] rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                        className={`min-h-[44px] min-w-[44px] rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
                           active
                             ? 'border-[var(--color-brand-800)] bg-[var(--color-brand-800)] text-white shadow-sm'
                             : 'border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
