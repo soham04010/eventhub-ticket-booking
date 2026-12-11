@@ -3,12 +3,14 @@ import Database from 'better-sqlite3';
 import express, { Express } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
+import swaggerUi from 'swagger-ui-express';
 import { AuthController } from './controllers/auth.controller';
 import { BookingController } from './controllers/booking.controller';
 import { EventController } from './controllers/event.controller';
 import { ForbiddenError } from './errors/AppError';
 import { createAuthMiddleware, requireAdmin } from './middleware/auth.middleware';
 import { errorHandler } from './middleware/error.middleware';
+import { generateOpenApiSpec } from './openapi/spec';
 import { BookingRepository } from './repositories/booking.repository';
 import { EventRepository } from './repositories/event.repository';
 import { UserRepository } from './repositories/user.repository';
@@ -115,6 +117,16 @@ export function createApp(options: AppOptions): Express {
     createEventRouter(eventController, bookingController, authenticate, requireAdmin)
   );
   app.use('/api/bookings', createBookingRouter(bookingController, authenticate));
+
+  app.get('/api/docs.json', (_req, res) => {
+    res.status(200).json(generateOpenApiSpec(app));
+  });
+  app.use(
+    '/api/docs',
+    helmet({ contentSecurityPolicy: false }),
+    swaggerUi.serve
+  );
+  app.get('/api/docs', swaggerUi.setup(undefined, { swaggerUrl: '/api/docs.json' }));
 
   app.use(errorHandler);
 

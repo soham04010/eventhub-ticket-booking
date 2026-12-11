@@ -1,0 +1,417 @@
+import { Express } from 'express';
+import { extractExpressRoutes } from './routeIntrospector';
+
+interface OperationSpec {
+  tags: string[];
+  summary: string;
+  security?: Array<Record<string, string[]>>;
+  parameters?: Array<Record<string, unknown>>;
+  requestBody?: Record<string, unknown>;
+  responses: Record<string, unknown>;
+}
+
+const errorRef = { $ref: '#/components/schemas/ErrorEnvelope' };
+
+const OPERATION_METADATA: Record<string, OperationSpec> = {
+  'GET /api/health': {
+    tags: ['System'],
+    summary: 'Health check endpoint',
+    responses: {
+      '200': {
+        description: 'Service is healthy',
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              properties: { status: { type: 'string', example: 'ok' } },
+            },
+          },
+        },
+      },
+    },
+  },
+  'GET /api/docs': {
+    tags: ['System'],
+    summary: 'Interactive Swagger UI documentation',
+    responses: {
+      '200': { description: 'Swagger UI HTML page' },
+    },
+  },
+  'GET /api/docs.json': {
+    tags: ['System'],
+    summary: 'OpenAPI 3.0 specification JSON',
+    responses: {
+      '200': { description: 'OpenAPI 3.0.3 JSON document' },
+    },
+  },
+  'POST /api/auth/register': {
+    tags: ['Auth'],
+    summary: 'Register a new standard user account',
+    requestBody: {
+      required: true,
+      content: {
+        'application/json': {
+          schema: {
+            type: 'object',
+            required: ['name', 'email', 'password'],
+            properties: {
+              name: { type: 'string', example: 'Alex Rivera' },
+              email: { type: 'string', format: 'email', example: 'alex@example.com' },
+              password: { type: 'string', minLength: 6, example: 'Password123!' },
+            },
+          },
+        },
+      },
+    },
+    responses: {
+      '201': {
+        description: 'User registered with JWT token',
+        content: { 'application/json': { schema: { $ref: '#/components/schemas/AuthResponse' } } },
+      },
+      '400': { description: 'Validation error', content: { 'application/json': { schema: errorRef } } },
+      '409': { description: 'EMAIL_TAKEN', content: { 'application/json': { schema: errorRef } } },
+      '429': { description: 'RATE_LIMIT_EXCEEDED', content: { 'application/json': { schema: errorRef } } },
+    },
+  },
+  'POST /api/auth/login': {
+    tags: ['Auth'],
+    summary: 'Log in with email and password to obtain a JWT',
+    requestBody: {
+      required: true,
+      content: {
+        'application/json': {
+          schema: {
+            type: 'object',
+            required: ['email', 'password'],
+            properties: {
+              email: { type: 'string', format: 'email' },
+              password: { type: 'string' },
+            },
+          },
+        },
+      },
+    },
+    responses: {
+      '200': {
+        description: 'Authenticated with JWT token',
+        content: { 'application/json': { schema: { $ref: '#/components/schemas/AuthResponse' } } },
+      },
+      '400': { description: 'Validation error', content: { 'application/json': { schema: errorRef } } },
+      '401': { description: 'INVALID_CREDENTIALS', content: { 'application/json': { schema: errorRef } } },
+      '429': { description: 'RATE_LIMIT_EXCEEDED or ACCOUNT_LOCKED', content: { 'application/json': { schema: errorRef } } },
+    },
+  },
+  'GET /api/auth/me': {
+    tags: ['Auth'],
+    summary: 'Get authenticated user profile',
+    security: [{ bearerAuth: [] }],
+    responses: {
+      '200': {
+        description: 'Current user profile',
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              properties: { user: { $ref: '#/components/schemas/User' } },
+            },
+          },
+        },
+      },
+      '401': { description: 'UNAUTHORIZED', content: { 'application/json': { schema: errorRef } } },
+      '404': { description: 'USER_NOT_FOUND', content: { 'application/json': { schema: errorRef } } },
+    },
+  },
+  'GET /api/events': {
+    tags: ['Events'],
+    summary: 'List upcoming events with pagination and sorting',
+    security: [{ bearerAuth: [] }],
+    parameters: [
+      { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1, default: 1 } },
+      { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 20 } },
+      { name: 'sortBy', in: 'query', schema: { type: 'string', enum: ['dateTime', 'ticketPrice', 'name', 'seatsAvailable'], default: 'dateTime' } },
+      { name: 'sortOrder', in: 'query', schema: { type: 'string', enum: ['asc', 'desc'], default: 'asc' } },
+      { name: 'includePast', in: 'query', schema: { type: 'boolean', default: false } },
+    ],
+    responses: {
+      '200': {
+        description: 'Paginated event list',
+        content: { 'application/json': { schema: { $ref: '#/components/schemas/PaginatedEventsResponse' } } },
+      },
+      '400': { description: 'VALIDATION_ERROR', content: { 'application/json': { schema: errorRef } } },
+      '401': { description: 'UNAUTHORIZED', content: { 'application/json': { schema: errorRef } } },
+    },
+  },
+  'GET /api/events/search': {
+    tags: ['Events'],
+    summary: 'Search events by name, venue, category, date range, or price range with pagination & sorting',
+    security: [{ bearerAuth: [] }],
+    parameters: [
+      { name: 'name', in: 'query', schema: { type: 'string' } },
+      { name: 'venue', in: 'query', schema: { type: 'string' } },
+      { name: 'category', in: 'query', schema: { type: 'string' } },
+      { name: 'startDate', in: 'query', schema: { type: 'string', format: 'date-time' } },
+      { name: 'endDate', in: 'query', schema: { type: 'string', format: 'date-time' } },
+      { name: 'minPrice', in: 'query', schema: { type: 'number', minimum: 0 } },
+      { name: 'maxPrice', in: 'query', schema: { type: 'number', minimum: 0 } },
+      { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1, default: 1 } },
+      { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 20 } },
+      { name: 'sortBy', in: 'query', schema: { type: 'string', enum: ['dateTime', 'ticketPrice', 'name', 'seatsAvailable'], default: 'dateTime' } },
+      { name: 'sortOrder', in: 'query', schema: { type: 'string', enum: ['asc', 'desc'], default: 'asc' } },
+    ],
+    responses: {
+      '200': {
+        description: 'Filtered paginated event list',
+        content: { 'application/json': { schema: { $ref: '#/components/schemas/PaginatedEventsResponse' } } },
+      },
+      '400': { description: 'VALIDATION_ERROR', content: { 'application/json': { schema: errorRef } } },
+      '401': { description: 'UNAUTHORIZED', content: { 'application/json': { schema: errorRef } } },
+    },
+  },
+  'GET /api/events/{id}': {
+    tags: ['Events'],
+    summary: 'Get a single event by ID',
+    security: [{ bearerAuth: [] }],
+    parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+    responses: {
+      '200': { description: 'Event details' },
+      '401': { description: 'UNAUTHORIZED', content: { 'application/json': { schema: errorRef } } },
+      '404': { description: 'EVENT_NOT_FOUND', content: { 'application/json': { schema: errorRef } } },
+    },
+  },
+  'POST /api/events': {
+    tags: ['Events'],
+    summary: 'Create a new event (Admin only)',
+    security: [{ bearerAuth: [] }],
+    requestBody: {
+      required: true,
+      content: { 'application/json': { schema: { $ref: '#/components/schemas/EventInput' } } },
+    },
+    responses: {
+      '201': { description: 'Event created' },
+      '400': { description: 'VALIDATION_ERROR', content: { 'application/json': { schema: errorRef } } },
+      '401': { description: 'UNAUTHORIZED', content: { 'application/json': { schema: errorRef } } },
+      '403': { description: 'ADMIN_REQUIRED', content: { 'application/json': { schema: errorRef } } },
+      '409': { description: 'EVENT_CODE_TAKEN', content: { 'application/json': { schema: errorRef } } },
+    },
+  },
+  'PUT /api/events/{id}': {
+    tags: ['Events'],
+    summary: 'Update an event (Admin only)',
+    security: [{ bearerAuth: [] }],
+    parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+    requestBody: {
+      required: true,
+      content: { 'application/json': { schema: { $ref: '#/components/schemas/EventInput' } } },
+    },
+    responses: {
+      '200': { description: 'Event updated' },
+      '400': { description: 'VALIDATION_ERROR', content: { 'application/json': { schema: errorRef } } },
+      '401': { description: 'UNAUTHORIZED', content: { 'application/json': { schema: errorRef } } },
+      '403': { description: 'ADMIN_REQUIRED', content: { 'application/json': { schema: errorRef } } },
+      '404': { description: 'EVENT_NOT_FOUND', content: { 'application/json': { schema: errorRef } } },
+      '409': { description: 'EVENT_CODE_TAKEN', content: { 'application/json': { schema: errorRef } } },
+    },
+  },
+  'DELETE /api/events/{id}': {
+    tags: ['Events'],
+    summary: 'Delete an event (Admin only)',
+    security: [{ bearerAuth: [] }],
+    parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+    responses: {
+      '200': { description: 'Event deleted' },
+      '401': { description: 'UNAUTHORIZED', content: { 'application/json': { schema: errorRef } } },
+      '403': { description: 'ADMIN_REQUIRED', content: { 'application/json': { schema: errorRef } } },
+      '404': { description: 'EVENT_NOT_FOUND', content: { 'application/json': { schema: errorRef } } },
+    },
+  },
+  'POST /api/events/{id}/book': {
+    tags: ['Bookings'],
+    summary: 'Book tickets for an upcoming event atomically',
+    security: [{ bearerAuth: [] }],
+    parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+    requestBody: {
+      required: true,
+      content: {
+        'application/json': {
+          schema: {
+            type: 'object',
+            required: ['tickets'],
+            properties: { tickets: { type: 'integer', minimum: 1, example: 2 } },
+          },
+        },
+      },
+    },
+    responses: {
+      '201': { description: 'Booking confirmed' },
+      '400': { description: 'VALIDATION_ERROR, INSUFFICIENT_SEATS, or EVENT_ALREADY_STARTED', content: { 'application/json': { schema: errorRef } } },
+      '401': { description: 'UNAUTHORIZED', content: { 'application/json': { schema: errorRef } } },
+      '404': { description: 'EVENT_NOT_FOUND', content: { 'application/json': { schema: errorRef } } },
+    },
+  },
+  'POST /api/events/{id}/add-seats': {
+    tags: ['Bookings'],
+    summary: 'Add seats to an event (Admin only)',
+    security: [{ bearerAuth: [] }],
+    parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+    requestBody: {
+      required: true,
+      content: {
+        'application/json': {
+          schema: {
+            type: 'object',
+            required: ['seats'],
+            properties: { seats: { type: 'integer', minimum: 1, example: 50 } },
+          },
+        },
+      },
+    },
+    responses: {
+      '200': { description: 'Seats added' },
+      '400': { description: 'VALIDATION_ERROR', content: { 'application/json': { schema: errorRef } } },
+      '401': { description: 'UNAUTHORIZED', content: { 'application/json': { schema: errorRef } } },
+      '403': { description: 'ADMIN_REQUIRED', content: { 'application/json': { schema: errorRef } } },
+      '404': { description: 'EVENT_NOT_FOUND', content: { 'application/json': { schema: errorRef } } },
+    },
+  },
+  'GET /api/bookings/me': {
+    tags: ['Bookings'],
+    summary: 'List bookings belonging to the authenticated user',
+    security: [{ bearerAuth: [] }],
+    responses: {
+      '200': { description: 'List of user bookings with event details' },
+      '401': { description: 'UNAUTHORIZED', content: { 'application/json': { schema: errorRef } } },
+    },
+  },
+  'POST /api/bookings/{id}/cancel': {
+    tags: ['Bookings'],
+    summary: 'Cancel an active booking owned by the current user before event start',
+    security: [{ bearerAuth: [] }],
+    parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+    responses: {
+      '200': { description: 'Booking cancelled and seats restored' },
+      '400': { description: 'BOOKING_ALREADY_CANCELLED or EVENT_ALREADY_STARTED', content: { 'application/json': { schema: errorRef } } },
+      '401': { description: 'UNAUTHORIZED', content: { 'application/json': { schema: errorRef } } },
+      '403': { description: 'BOOKING_FORBIDDEN', content: { 'application/json': { schema: errorRef } } },
+      '404': { description: 'BOOKING_NOT_FOUND', content: { 'application/json': { schema: errorRef } } },
+    },
+  },
+};
+
+/**
+ * Generates an OpenAPI 3.0.3 specification directly from routes registered in the live Express app.
+ */
+export function generateOpenApiSpec(app: Express): Record<string, unknown> {
+  const routes = extractExpressRoutes(app);
+  const paths: Record<string, Record<string, OperationSpec>> = {};
+
+  for (const route of routes) {
+    const key = `${route.method} ${route.openApiPath}`;
+    const operation = OPERATION_METADATA[key];
+    if (!operation) continue;
+
+    if (!paths[route.openApiPath]) {
+      paths[route.openApiPath] = {};
+    }
+    paths[route.openApiPath][route.method.toLowerCase()] = operation;
+  }
+
+  return {
+    openapi: '3.0.3',
+    info: {
+      title: 'EventPulse API',
+      version: '1.0.0',
+      description: 'RESTful API for Event Ticket Booking System',
+    },
+    servers: [{ url: '/' }],
+    paths,
+    components: {
+      securitySchemes: {
+        bearerAuth: {
+          type: 'http',
+          scheme: 'bearer',
+          bearerFormat: 'JWT',
+        },
+      },
+      schemas: {
+        ErrorEnvelope: {
+          type: 'object',
+          required: ['error'],
+          properties: {
+            error: {
+              type: 'object',
+              required: ['code', 'message', 'details'],
+              properties: {
+                code: { type: 'string', example: 'INSUFFICIENT_SEATS' },
+                message: { type: 'string' },
+                details: { type: 'object', nullable: true },
+              },
+            },
+          },
+        },
+        User: {
+          type: 'object',
+          properties: {
+            id: { type: 'string' },
+            name: { type: 'string' },
+            email: { type: 'string' },
+            role: { type: 'string', enum: ['USER', 'ADMIN'] },
+            createdAt: { type: 'string', format: 'date-time' },
+          },
+        },
+        AuthResponse: {
+          type: 'object',
+          properties: {
+            token: { type: 'string' },
+            user: { $ref: '#/components/schemas/User' },
+          },
+        },
+        EventInput: {
+          type: 'object',
+          required: ['eventCode', 'name', 'venue', 'category', 'dateTime', 'ticketPrice', 'seatsAvailable'],
+          properties: {
+            eventCode: { type: 'string' },
+            name: { type: 'string' },
+            venue: { type: 'string' },
+            category: { type: 'string' },
+            dateTime: { type: 'string', format: 'date-time' },
+            ticketPrice: { type: 'number', minimum: 0 },
+            seatsAvailable: { type: 'integer', minimum: 0 },
+            description: { type: 'string', nullable: true },
+          },
+        },
+        Event: {
+          allOf: [
+            { $ref: '#/components/schemas/EventInput' },
+            {
+              type: 'object',
+              properties: {
+                id: { type: 'string' },
+                createdAt: { type: 'string', format: 'date-time' },
+                updatedAt: { type: 'string', format: 'date-time' },
+              },
+            },
+          ],
+        },
+        PaginationMeta: {
+          type: 'object',
+          properties: {
+            page: { type: 'integer' },
+            limit: { type: 'integer' },
+            total: { type: 'integer' },
+            totalPages: { type: 'integer' },
+          },
+        },
+        PaginatedEventsResponse: {
+          type: 'object',
+          properties: {
+            events: {
+              type: 'array',
+              items: { $ref: '#/components/schemas/Event' },
+            },
+            pagination: { $ref: '#/components/schemas/PaginationMeta' },
+          },
+        },
+      },
+    },
+  };
+}
