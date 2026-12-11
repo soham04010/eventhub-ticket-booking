@@ -5,7 +5,16 @@ import { seedDatabase } from './db/seed';
 
 const config = getEnvConfig();
 const db = createDatabase(config.databasePath);
-seedDatabase(db);
+seedDatabase(
+  db,
+  config.adminEmail && config.adminPassword
+    ? {
+        name: config.adminName,
+        email: config.adminEmail,
+        password: config.adminPassword,
+      }
+    : undefined
+);
 
 const app = createApp({
   db,
@@ -18,5 +27,5 @@ const app = createApp({
 });
 
 app.listen(config.port, () => {
-  console.log(`EventPulse API listening on http://localhost:${config.port}`);
+  console.log(`PassHarbor API listening on http://localhost:${config.port}`);
 });

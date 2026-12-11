@@ -86,7 +86,7 @@ export function createApp(options: AppOptions): Express {
   app.use(
     '/api/auth',
     authRateLimiter,
-    createAuthRouter(authController, authenticate)
+    createAuthRouter(authController, authenticate, requireAdmin)
   );
   app.use(
     '/api/events',

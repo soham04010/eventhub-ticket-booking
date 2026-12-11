@@ -4,41 +4,53 @@ import crypto from 'crypto';
 import { getEnvConfig } from '../config/env';
 import { createDatabase } from './database';
 
+export interface BootstrapAdminConfig {
+  name: string;
+  email: string;
+  password: string;
+}
+
 function futureDaysIso(days: number, hour = 19): string {
   const date = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
   date.setUTCHours(hour, 0, 0, 0);
   return date.toISOString();
 }
 
-export function seedDatabase(db: Database.Database): void {
-  const userCount = (
-    db.prepare('SELECT COUNT(*) AS count FROM users').get() as { count: number }
-  ).count;
+/**
+ * Idempotently ensures the configured bootstrap ADMIN account exists in SQLite.
+ */
+export function ensureBootstrapAdmin(
+  db: Database.Database,
+  admin: BootstrapAdminConfig
+): void {
+  const normalizedEmail = admin.email.trim().toLowerCase();
+  if (!normalizedEmail || !admin.password) return;
 
-  if (userCount === 0) {
-    const now = new Date().toISOString();
-    const insertUser = db.prepare(
-      `INSERT INTO users (id, name, email, password_hash, role, created_at)
-       VALUES (?, ?, ?, ?, ?, ?)`
-    );
+  const existing = db
+    .prepare('SELECT id FROM users WHERE email = ? COLLATE NOCASE')
+    .get(normalizedEmail) as { id: string } | undefined;
 
-    insertUser.run(
-      crypto.randomUUID(),
-      'EventPulse Admin',
-      'admin@eventpulse.com',
-      bcrypt.hashSync('Admin123!', 10),
-      'ADMIN',
-      now
-    );
+  if (existing) return;
 
-    insertUser.run(
-      crypto.randomUUID(),
-      'Alex Rivera',
-      'alex@eventpulse.com',
-      bcrypt.hashSync('User123!', 10),
-      'USER',
-      now
-    );
+  db.prepare(
+    `INSERT INTO users (id, name, email, password_hash, role, created_at)
+     VALUES (?, ?, ?, ?, ?, ?)`
+  ).run(
+    crypto.randomUUID(),
+    admin.name.trim() || 'Platform Admin',
+    normalizedEmail,
+    bcrypt.hashSync(admin.password, 10),
+    'ADMIN',
+    new Date().toISOString()
+  );
+}
+
+export function seedDatabase(
+  db: Database.Database,
+  bootstrapAdmin?: BootstrapAdminConfig
+): void {
+  if (bootstrapAdmin) {
+    ensureBootstrapAdmin(db, bootstrapAdmin);
   }
 
   const eventCount = (
@@ -61,9 +73,10 @@ export function seedDatabase(db: Database.Database): void {
         venue: 'Skyline Amphitheatre',
         category: 'concert',
         dateTime: futureDaysIso(7, 20),
-        ticketPrice: 65,
+        ticketPrice: 799,
         seatsAvailable: 140,
-        description: 'An immersive electronic music and laser light experience under the open sky.',
+        description:
+          'An immersive electronic music and laser light experience under the open sky.',
       },
       {
         eventCode: 'CNF-2027-02',
@@ -71,9 +84,10 @@ export function seedDatabase(db: Database.Database): void {
         venue: 'Metro Convention Hall B',
         category: 'conference',
         dateTime: futureDaysIso(14, 9),
-        ticketPrice: 185,
+        ticketPrice: 2499,
         seatsAvailable: 220,
-        description: 'Full-day engineering conference featuring distributed architecture and applied AI talks.',
+        description:
+          'Full-day engineering conference featuring distributed architecture and applied AI talks.',
       },
       {
         eventCode: 'SPT-2027-03',
@@ -81,9 +95,10 @@ export function seedDatabase(db: Database.Database): void {
         venue: 'National Olympic Arena',
         category: 'sports',
         dateTime: futureDaysIso(21, 17),
-        ticketPrice: 95,
+        ticketPrice: 1299,
         seatsAvailable: 45,
-        description: 'High-stakes evening derby match with fan zones and hospitality lounges.',
+        description:
+          'High-stakes evening derby match with fan zones and hospitality lounges.',
       },
       {
         eventCode: 'THT-2027-04',
@@ -91,9 +106,10 @@ export function seedDatabase(db: Database.Database): void {
         venue: 'Royal Grand Playhouse',
         category: 'theatre',
         dateTime: futureDaysIso(28, 19),
-        ticketPrice: 78,
+        ticketPrice: 999,
         seatsAvailable: 64,
-        description: 'Award-winning contemporary drama accompanied by a live chamber quartet.',
+        description:
+          'Award-winning contemporary drama accompanied by a live chamber quartet.',
       },
       {
         eventCode: 'CON-2027-05',
@@ -101,7 +117,7 @@ export function seedDatabase(db: Database.Database): void {
         venue: 'Harborfront Pavilion',
         category: 'concert',
         dateTime: futureDaysIso(10, 18),
-        ticketPrice: 45,
+        ticketPrice: 499,
         seatsAvailable: 0,
         description: 'Intimate acoustic evening — currently sold out.',
       },
@@ -111,9 +127,10 @@ export function seedDatabase(db: Database.Database): void {
         venue: 'Foundry Innovation Hub',
         category: 'conference',
         dateTime: futureDaysIso(35, 10),
-        ticketPrice: 120,
+        ticketPrice: 1499,
         seatsAvailable: 90,
-        description: 'Hands-on workshops on accessible UI engineering, motion design, and performance.',
+        description:
+          'Hands-on workshops on accessible UI engineering, motion design, and performance.',
       },
     ];
 
@@ -138,7 +155,16 @@ export function seedDatabase(db: Database.Database): void {
 if (require.main === module) {
   const config = getEnvConfig();
   const db = createDatabase(config.databasePath);
-  seedDatabase(db);
+  seedDatabase(
+    db,
+    config.adminEmail && config.adminPassword
+      ? {
+          name: config.adminName,
+          email: config.adminEmail,
+          password: config.adminPassword,
+        }
+      : undefined
+  );
   db.close();
   console.log(`Seeded database at ${config.databasePath}`);
 }

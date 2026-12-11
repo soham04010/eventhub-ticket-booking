@@ -121,6 +121,44 @@ const OPERATION_METADATA: Record<string, OperationSpec> = {
       '404': { description: 'USER_NOT_FOUND', content: { 'application/json': { schema: errorRef } } },
     },
   },
+  'POST /api/auth/admins': {
+    tags: ['Auth'],
+    summary: 'Create credentials for another Admin (Admin only)',
+    security: [{ bearerAuth: [] }],
+    requestBody: {
+      required: true,
+      content: {
+        'application/json': {
+          schema: {
+            type: 'object',
+            required: ['name', 'email', 'password'],
+            properties: {
+              name: { type: 'string' },
+              email: { type: 'string', format: 'email' },
+              password: { type: 'string', minLength: 6 },
+            },
+          },
+        },
+      },
+    },
+    responses: {
+      '201': {
+        description: 'Admin user created',
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              properties: { user: { $ref: '#/components/schemas/User' } },
+            },
+          },
+        },
+      },
+      '400': { description: 'VALIDATION_ERROR', content: { 'application/json': { schema: errorRef } } },
+      '401': { description: 'UNAUTHORIZED', content: { 'application/json': { schema: errorRef } } },
+      '403': { description: 'ADMIN_REQUIRED', content: { 'application/json': { schema: errorRef } } },
+      '409': { description: 'EMAIL_TAKEN', content: { 'application/json': { schema: errorRef } } },
+    },
+  },
   'GET /api/events': {
     tags: ['Events'],
     summary: 'List upcoming events with pagination and sorting',

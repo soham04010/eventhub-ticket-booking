@@ -42,7 +42,10 @@ export class AuthService {
     this.clock = deps.clock ?? (() => new Date());
   }
 
-  public async register(input: Record<string, unknown>): Promise<AuthResult> {
+  private async createUserWithRole(
+    input: Record<string, unknown>,
+    role: 'USER' | 'ADMIN'
+  ): Promise<User> {
     const { name, email, password } = parseRegisterInput(input);
 
     const existing = this.userRepo.findByEmail(email);
@@ -55,16 +58,24 @@ export class AuthService {
     }
 
     const passwordHash = await this.passwordHasher.hash(password);
-    const user = this.userRepo.create({
+    return this.userRepo.create({
       id: crypto.randomUUID(),
       name,
       email,
       passwordHash,
-      role: 'USER',
+      role,
       createdAt: this.clock().toISOString(),
     });
+  }
 
+  public async register(input: Record<string, unknown>): Promise<AuthResult> {
+    const user = await this.createUserWithRole(input, 'USER');
     return this.buildAuthResult(user);
+  }
+
+  public async createAdmin(input: Record<string, unknown>): Promise<PublicUser> {
+    const user = await this.createUserWithRole(input, 'ADMIN');
+    return this.userRepo.toPublicUser(user);
   }
 
   public async login(input: Record<string, unknown>): Promise<AuthResult> {

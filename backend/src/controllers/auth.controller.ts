@@ -45,4 +45,17 @@ export class AuthController {
       next(err);
     }
   };
+
+  public createAdmin = async (
+    req: AuthenticatedRequest,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const user = await this.authService.createAdmin(toBodyRecord(req.body));
+      res.status(201).json({ user });
+    } catch (err) {
+      next(err);
+    }
+  };
 }
