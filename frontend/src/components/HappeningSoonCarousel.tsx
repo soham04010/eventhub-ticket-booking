@@ -56,7 +56,7 @@ export function HappeningSoonCarousel({
       <div
         ref={trackRef}
         data-testid="happening-soon-track"
-        className="no-scrollbar flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2"
+        className="no-scrollbar flex snap-x snap-mandatory gap-4 overflow-x-auto pr-6 pb-2 [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] sm:pr-0 sm:[mask-image:none]"
       >
         {events.map((event) => {
           const soldOut = event.seatsAvailable <= 0;

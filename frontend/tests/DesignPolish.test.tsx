@@ -12,7 +12,7 @@ import { HappeningSoonCarousel } from '../src/components/HappeningSoonCarousel';
 import { HorizontalEventCard } from '../src/components/HorizontalEventCard';
 import { MyBookingsPage } from '../src/components/MyBookingsPage';
 import { TrustStrip } from '../src/components/TrustStrip';
-import type { Booking, EventItem } from '../src/types';
+import type { BookingItem, EventItem } from '../src/types';
 
 const futureIso = (daysAhead = 5) =>
   new Date(Date.now() + daysAhead * 86400 * 1000).toISOString();
@@ -29,8 +29,9 @@ const sampleEvent: EventItem = {
   description: 'Multi-stage live synth showcase under open skies.',
 };
 
-const sampleBooking: Booking = {
+const sampleBooking: BookingItem = {
   id: 'b1c2d3e4-5678-90ab-cdef-1234567890ef',
+  userId: 'u1',
   eventId: sampleEvent.id,
   tickets: 2,
   totalPrice: 4998,
@@ -156,7 +157,7 @@ describe('Round 1 Product Design Polish Invariants', () => {
     render(
       <>
         <EventFilters onSearch={vi.fn()} />
-        <HappeningSoonCarousel events={[sampleEvent]} onBookTickets={vi.fn()} />
+        <HappeningSoonCarousel events={[sampleEvent]} onBookClick={vi.fn()} />
       </>
     );
 
@@ -179,7 +180,9 @@ describe('Round 1 Product Design Polish Invariants', () => {
           onBookTickets={vi.fn()}
           onBrowseAll={vi.fn()}
         />
-        <HorizontalEventCard event={sampleEvent} onBookClick={vi.fn()} />
+        <div data-testid="horizontal-card-wrap">
+          <HorizontalEventCard event={sampleEvent} onBookClick={vi.fn()} />
+        </div>
         <EventsResultsPage
           events={[sampleEvent]}
           pagination={{ page: 1, limit: 10, total: 1, totalPages: 1 }}
@@ -194,7 +197,9 @@ describe('Round 1 Product Design Polish Invariants', () => {
     const browseLink = screen.getByRole('button', { name: /open full filter view/i });
     expect(browseLink.className).toContain('whitespace-nowrap');
 
-    const seatsText = screen.getAllByText(/42 seats available/i)[0];
+    const seatsText = within(screen.getByTestId('horizontal-card-wrap')).getByText(
+      /42 seats available/i
+    );
     expect(seatsText.closest('div')?.className).toContain('basis-full');
 
     const sortGroup = screen.getByRole('group', { name: /sort events/i });

@@ -200,7 +200,7 @@ export function EventsResultsPage({
             <div
               role="group"
               aria-label="Sort events"
-              className="flex min-w-0 flex-wrap items-center gap-1.5"
+              className="grid w-full grid-cols-2 gap-1.5 sm:flex sm:w-auto sm:min-w-0 sm:flex-wrap sm:items-center"
             >
               {SORT_OPTIONS.map((option) => {
                 const active =
@@ -219,7 +219,7 @@ export function EventsResultsPage({
                         page: 1,
                       })
                     }
-                    className={`inline-flex min-h-[44px] items-center whitespace-nowrap rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                    className={`inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-xl border px-3 py-2 text-xs font-semibold transition ${
                       active
                         ? 'border-[var(--color-brand-800)] bg-[var(--color-brand-800)] text-white shadow-sm'
                         : 'border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'

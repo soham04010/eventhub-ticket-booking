@@ -119,7 +119,7 @@ export function seedDatabase(
         dateTime: futureDaysIso(10, 18),
         ticketPrice: 499,
         seatsAvailable: 0,
-        description: 'Intimate acoustic evening — currently sold out.',
+        description: 'Intimate acoustic evening featuring stripped-back sets under the pavilion.',
       },
       {
         eventCode: 'CNF-2027-06',

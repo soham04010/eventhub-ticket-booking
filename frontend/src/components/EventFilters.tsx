@@ -59,7 +59,7 @@ export function EventFilters({ onSearch, initialValues }: EventFiltersProps) {
         <div
           role="group"
           aria-label="Category"
-          className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5"
+          className="no-scrollbar flex items-center gap-2 overflow-x-auto pr-6 pb-0.5 [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] sm:pr-0 sm:[mask-image:none]"
         >
           <button
             type="button"

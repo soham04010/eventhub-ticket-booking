@@ -143,7 +143,7 @@ export function HorizontalEventCard({
             <dt className="sr-only">Date and Time</dt>
             <dd>{formatDateTime(event.dateTime)}</dd>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex basis-full items-center gap-1.5">
             <Users
               className="h-3.5 w-3.5 shrink-0 text-[var(--color-brand-600)]"
               aria-hidden="true"

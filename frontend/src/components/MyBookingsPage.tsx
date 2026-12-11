@@ -197,19 +197,21 @@ export function MyBookingsPage({
                   {/* Left Ticket Date Stub */}
                   <div
                     data-testid={`ticket-date-stub-${booking.id}`}
-                    className={`flex items-center justify-between gap-3 px-5 py-4 sm:w-32 sm:shrink-0 sm:flex-col sm:justify-center sm:text-center ${
+                    className={`grid grid-cols-3 items-baseline gap-2 px-5 py-3.5 sm:flex sm:w-32 sm:shrink-0 sm:flex-col sm:items-center sm:justify-center sm:gap-1 sm:py-4 sm:text-center ${
                       isConfirmed
                         ? 'bg-gradient-to-br from-[#0B2545] to-[#134074] text-white'
                         : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)]'
                     }`}
                   >
-                    <span className="text-[11px] font-bold tracking-widest uppercase opacity-90">
+                    <span className="text-left text-[11px] font-bold tracking-widest uppercase opacity-90 sm:text-center">
                       {stub.month}
                     </span>
-                    <span className="font-display text-3xl leading-none font-extrabold tabular-nums">
+                    <span className="text-center font-display text-3xl leading-none font-extrabold tabular-nums">
                       {stub.day}
                     </span>
-                    <span className="text-xs font-medium opacity-90">{stub.time}</span>
+                    <span className="text-right text-xs font-medium opacity-90 sm:text-center">
+                      {stub.time}
+                    </span>
                   </div>
 
                   {/* Perforated Divider */}
@@ -239,17 +241,13 @@ export function MyBookingsPage({
                         <span className="font-mono text-xs font-medium text-[var(--text-secondary)]">
                           {booking.event.eventCode}
                         </span>
-                        <span className="inline-flex items-center gap-1 text-xs text-[var(--text-muted)]">
-                          <Clock className="h-3 w-3" aria-hidden="true" />
-                          Booked {formatDateTime(booking.bookedAt)}
-                        </span>
                       </div>
 
                       <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
                         {booking.event.name}
                       </h2>
 
-                      <div className="flex flex-wrap gap-4 text-xs text-[var(--text-secondary)]">
+                      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--text-secondary)]">
                         <span className="inline-flex items-center gap-1.5">
                           <MapPin
                             className="h-3.5 w-3.5 text-[var(--color-brand-600)]"
@@ -265,6 +263,11 @@ export function MyBookingsPage({
                           {formatDateTime(booking.event.dateTime)}
                         </span>
                       </div>
+
+                      <p className="inline-flex items-center gap-1 text-xs text-[var(--text-muted)]">
+                        <Clock className="h-3 w-3" aria-hidden="true" />
+                        Booked {formatDateTime(booking.bookedAt)}
+                      </p>
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border-subtle)] pt-3 sm:justify-end sm:border-t-0 sm:pt-0">

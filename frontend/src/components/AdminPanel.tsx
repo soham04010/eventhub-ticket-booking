@@ -671,7 +671,7 @@ export function AdminPanel({
                             <p className="font-medium text-[var(--text-primary)]">
                               {event.venue}
                             </p>
-                            <p className="mt-0.5">{formatDateTime(event.dateTime)}</p>
+                            <p className="mt-0.5 whitespace-nowrap">{formatDateTime(event.dateTime)}</p>
                           </td>
 
                           <td className="inline-block pr-4 font-display font-bold tabular-nums text-[var(--text-primary)] lg:table-cell lg:px-4 lg:py-3.5 lg:align-middle">
@@ -694,81 +694,85 @@ export function AdminPanel({
                           </td>
 
                           <td className="block border-t border-[var(--border-subtle)] pt-3 lg:table-cell lg:border-t-0 lg:px-4 lg:py-3.5 lg:pt-3.5 lg:align-middle">
-                            <div className="flex flex-wrap items-center justify-start gap-2 lg:justify-end">
-                              <button
-                                type="button"
-                                aria-label={`+25 seats for ${event.name}`}
-                                onClick={() => onAddSeats(event.id, 25)}
-                                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-3 py-2 text-xs font-semibold transition"
-                                style={{
-                                  backgroundColor: 'var(--success-bg)',
-                                  borderColor: 'var(--success-border)',
-                                  color: 'var(--success-text)',
-                                }}
-                              >
-                                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                                +25 Seats
-                              </button>
-
-                              <div className="flex items-center gap-1">
-                                <input
-                                  type="number"
-                                  min="1"
-                                  step="1"
-                                  aria-label={`Custom seats for ${event.name}`}
-                                  placeholder="Qty"
-                                  value={seatInput}
-                                  onChange={(e) =>
-                                    setCustomSeats((prev) => ({
-                                      ...prev,
-                                      [event.id]: e.target.value,
-                                    }))
-                                  }
-                                  className="min-h-[44px] w-16 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2 py-2 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)]"
-                                />
+                            <div className="flex flex-wrap items-center justify-between gap-2 lg:justify-end">
+                              <div className="flex flex-wrap items-center gap-2">
                                 <button
                                   type="button"
-                                  aria-label={`Add custom seats for ${event.name}`}
-                                  onClick={() => {
-                                    const qty = Number(seatInput);
-                                    if (Number.isInteger(qty) && qty >= 1) {
-                                      onAddSeats(event.id, qty);
+                                  aria-label={`+25 seats for ${event.name}`}
+                                  onClick={() => onAddSeats(event.id, 25)}
+                                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-3 py-2 text-xs font-semibold transition"
+                                  style={{
+                                    backgroundColor: 'var(--success-bg)',
+                                    borderColor: 'var(--success-border)',
+                                    color: 'var(--success-text)',
+                                  }}
+                                >
+                                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                                  +25 Seats
+                                </button>
+
+                                <div className="flex items-center gap-1">
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    step="1"
+                                    aria-label={`Custom seats for ${event.name}`}
+                                    placeholder="Qty"
+                                    value={seatInput}
+                                    onChange={(e) =>
                                       setCustomSeats((prev) => ({
                                         ...prev,
-                                        [event.id]: '',
-                                      }));
+                                        [event.id]: e.target.value,
+                                      }))
                                     }
-                                  }}
-                                  className="min-h-[44px] min-w-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)]"
-                                >
-                                  Add
-                                </button>
+                                    className="min-h-[44px] w-16 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2 py-2 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)]"
+                                  />
+                                  <button
+                                    type="button"
+                                    aria-label={`Add custom seats for ${event.name}`}
+                                    onClick={() => {
+                                      const qty = Number(seatInput);
+                                      if (Number.isInteger(qty) && qty >= 1) {
+                                        onAddSeats(event.id, qty);
+                                        setCustomSeats((prev) => ({
+                                          ...prev,
+                                          [event.id]: '',
+                                        }));
+                                      }
+                                    }}
+                                    className="min-h-[44px] min-w-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+                                  >
+                                    Add
+                                  </button>
+                                </div>
                               </div>
 
-                              <button
-                                type="button"
-                                aria-label={`Edit ${event.name}`}
-                                onClick={() => openEditDrawer(event)}
-                                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--border-strong)]"
-                              >
-                                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                                Edit
-                              </button>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  aria-label={`Edit ${event.name}`}
+                                  onClick={() => openEditDrawer(event)}
+                                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--border-strong)]"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                                  Edit
+                                </button>
 
-                              <button
-                                type="button"
-                                aria-label={`Delete ${event.name}`}
-                                onClick={() => setPendingDelete(event)}
-                                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-3 py-2 text-xs font-semibold transition"
-                                style={{
-                                  backgroundColor: 'var(--danger-bg)',
-                                  borderColor: 'var(--danger-border)',
-                                  color: 'var(--danger-text)',
-                                }}
-                              >
-                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                                Delete
-                              </button>
+                                <button
+                                  type="button"
+                                  aria-label={`Delete ${event.name}`}
+                                  onClick={() => setPendingDelete(event)}
+                                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-3 py-2 text-xs font-semibold transition"
+                                  style={{
+                                    backgroundColor: 'var(--danger-bg)',
+                                    borderColor: 'var(--danger-border)',
+                                    color: 'var(--danger-text)',
+                                  }}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                  Delete
+                                </button>
+                              </div>
                             </div>
                           </td>
                         </tr>

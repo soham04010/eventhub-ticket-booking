@@ -166,7 +166,7 @@ export function EventDetailPage({
   return (
     <section
       aria-labelledby="detail-event-title"
-      className="mx-auto max-w-6xl px-4 py-6 pb-48 sm:px-6 lg:px-8 lg:py-8 lg:pb-12"
+      className="mx-auto max-w-6xl px-4 py-6 pb-60 sm:px-6 sm:pb-56 lg:px-8 lg:py-8 lg:pb-12"
     >
       <button
         type="button"
@@ -342,9 +342,9 @@ export function EventDetailPage({
               </div>
 
               <dl className="space-y-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-3.5 text-sm">
-                <div className="flex items-center justify-between gap-2">
-                  <dt className="text-[var(--text-secondary)]">Booking Reference</dt>
-                  <dd className="font-mono text-xs font-bold text-[var(--text-primary)]">
+                <div className="flex flex-col gap-0.5">
+                  <dt className="text-xs text-[var(--text-secondary)]">Booking Reference</dt>
+                  <dd className="font-mono text-xs font-bold tracking-tight break-all text-[var(--text-primary)]">
                     {confirmed.booking.id}
                   </dd>
                 </div>

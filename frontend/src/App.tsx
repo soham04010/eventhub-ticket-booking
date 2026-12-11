@@ -632,7 +632,7 @@ export function App() {
         <div
           role="region"
           aria-label="Notifications"
-          className="fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] left-4 z-50 flex flex-col gap-2 sm:left-auto sm:w-full sm:max-w-sm md:bottom-4"
+          className="fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] left-4 z-50 flex flex-col gap-2 sm:left-auto sm:w-full sm:max-w-sm md:top-20 md:bottom-auto"
         >
           {toasts.map((toast) => (
             <div

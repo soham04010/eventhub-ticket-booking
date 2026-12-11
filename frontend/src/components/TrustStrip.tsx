@@ -8,8 +8,8 @@ const TRUST_CLAIMS = [
   },
   {
     icon: ShieldCheck,
-    title: 'Free cancellation until the event starts',
-    detail: 'Cancel eligible tickets anytime pre-start',
+    title: 'Free cancellation',
+    detail: 'Free cancellation until the event starts',
   },
   {
     icon: Lock,
