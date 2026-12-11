@@ -1,6 +1,8 @@
 import { NextFunction, Response } from 'express';
 import { AuthenticatedRequest } from '../middleware/auth.middleware';
 import { BookingService } from '../services/booking.service';
+import { requireRouteParam } from '../validation/schemas';
+import { requireAuthenticatedUser, toBodyRecord } from './controllerUtils';
 
 export class BookingController {
   constructor(private readonly bookingService: BookingService) {}
@@ -11,10 +13,12 @@ export class BookingController {
     next: NextFunction
   ): void => {
     try {
+      const { userId } = requireAuthenticatedUser(req);
+      const body = toBodyRecord(req.body);
       const result = this.bookingService.bookTickets({
-        userId: req.user!.userId,
-        eventId: String(req.params.id),
-        tickets: req.body?.tickets,
+        userId,
+        eventId: requireRouteParam(req.params.id),
+        tickets: body.tickets,
       });
       res.status(201).json(result);
     } catch (err) {
@@ -28,9 +32,10 @@ export class BookingController {
     next: NextFunction
   ): void => {
     try {
+      const body = toBodyRecord(req.body);
       const event = this.bookingService.addSeats({
-        eventId: String(req.params.id),
-        seats: req.body?.seats,
+        eventId: requireRouteParam(req.params.id),
+        seats: body.seats,
       });
       res.status(200).json({ event });
     } catch (err) {
@@ -44,7 +49,8 @@ export class BookingController {
     next: NextFunction
   ): void => {
     try {
-      const bookings = this.bookingService.getUserBookings(req.user!.userId);
+      const { userId } = requireAuthenticatedUser(req);
+      const bookings = this.bookingService.getUserBookings(userId);
       res.status(200).json({ bookings });
     } catch (err) {
       next(err);
@@ -57,9 +63,10 @@ export class BookingController {
     next: NextFunction
   ): void => {
     try {
+      const { userId } = requireAuthenticatedUser(req);
       const result = this.bookingService.cancelBooking({
-        bookingId: String(req.params.id),
-        userId: req.user!.userId,
+        bookingId: requireRouteParam(req.params.id),
+        userId,
       });
       res.status(200).json(result);
     } catch (err) {

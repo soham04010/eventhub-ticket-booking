@@ -4,6 +4,8 @@ import {
   PaginationQuery,
   SearchEventQuery,
 } from '../services/event.service';
+import { requireRouteParam } from '../validation/schemas';
+import { toBodyRecord } from './controllerUtils';
 
 export class EventController {
   constructor(private readonly eventService: EventService) {}
@@ -28,7 +30,7 @@ export class EventController {
 
   public getById = (req: Request, res: Response, next: NextFunction): void => {
     try {
-      const event = this.eventService.getEventById(String(req.params.id));
+      const event = this.eventService.getEventById(requireRouteParam(req.params.id));
       res.status(200).json({ event });
     } catch (err) {
       next(err);
@@ -37,7 +39,7 @@ export class EventController {
 
   public create = (req: Request, res: Response, next: NextFunction): void => {
     try {
-      const event = this.eventService.createEvent(req.body ?? {});
+      const event = this.eventService.createEvent(toBodyRecord(req.body));
       res.status(201).json({ event });
     } catch (err) {
       next(err);
@@ -46,7 +48,10 @@ export class EventController {
 
   public update = (req: Request, res: Response, next: NextFunction): void => {
     try {
-      const event = this.eventService.updateEvent(String(req.params.id), req.body ?? {});
+      const event = this.eventService.updateEvent(
+        requireRouteParam(req.params.id),
+        toBodyRecord(req.body)
+      );
       res.status(200).json({ event });
     } catch (err) {
       next(err);
@@ -55,7 +60,7 @@ export class EventController {
 
   public remove = (req: Request, res: Response, next: NextFunction): void => {
     try {
-      this.eventService.deleteEvent(String(req.params.id));
+      this.eventService.deleteEvent(requireRouteParam(req.params.id));
       res.status(200).json({ message: 'Event deleted successfully' });
     } catch (err) {
       next(err);

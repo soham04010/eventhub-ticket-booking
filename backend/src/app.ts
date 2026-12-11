@@ -4,38 +4,23 @@ import express, { Express } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 import swaggerUi from 'swagger-ui-express';
-import { AuthController } from './controllers/auth.controller';
-import { BookingController } from './controllers/booking.controller';
-import { EventController } from './controllers/event.controller';
+import { ContainerOptions, createContainer } from './container';
 import { ForbiddenError } from './errors/AppError';
-import { createAuthMiddleware, requireAdmin } from './middleware/auth.middleware';
+import { requireAdmin } from './middleware/auth.middleware';
 import { errorHandler } from './middleware/error.middleware';
 import { generateOpenApiSpec } from './openapi/spec';
-import { BookingRepository } from './repositories/booking.repository';
-import { EventRepository } from './repositories/event.repository';
-import { UserRepository } from './repositories/user.repository';
 import { createAuthRouter } from './routes/auth.routes';
 import { createBookingRouter } from './routes/booking.routes';
 import { createEventRouter } from './routes/event.routes';
-import { AuthService } from './services/auth.service';
-import { BookingService } from './services/booking.service';
-import { EventService } from './services/event.service';
-import { LoginThrottle } from './services/loginThrottle';
-import {
-  BcryptPasswordHasher,
-  JwtTokenService,
-} from './services/securityProviders';
 import { Clock } from './types';
 
-export interface AppOptions {
+export interface AppOptions extends Omit<ContainerOptions, 'db'> {
   db: Database.Database;
   jwtSecret: string;
   corsOrigin?: string;
   clock?: Clock;
   authRateLimitWindowMs?: number;
   authRateLimitMax?: number;
-  maxLoginAttempts?: number;
-  loginLockoutMs?: number;
 }
 
 function parseAllowedOrigins(corsOrigin?: string): Set<string> {
@@ -49,7 +34,7 @@ function parseAllowedOrigins(corsOrigin?: string): Set<string> {
 }
 
 /**
- * Builds and configures the Express application with injected database, security middlewares, and configuration.
+ * Builds and configures the Express application with injected dependencies, security middlewares, and routes.
  */
 export function createApp(options: AppOptions): Express {
   const app = express();
@@ -60,11 +45,7 @@ export function createApp(options: AppOptions): Express {
   app.use(
     cors({
       origin(origin, callback) {
-        if (!origin) {
-          callback(null, true);
-          return;
-        }
-        if (allowedOrigins.has(origin)) {
+        if (!origin || allowedOrigins.has(origin)) {
           callback(null, true);
           return;
         }
@@ -79,21 +60,12 @@ export function createApp(options: AppOptions): Express {
     res.status(200).json({ status: 'ok' });
   });
 
-  const clock: Clock = options.clock ?? (() => new Date());
-  const tokenService = new JwtTokenService(options.jwtSecret);
-  const authenticate = createAuthMiddleware(tokenService);
-  const userRepo = new UserRepository(options.db);
-  const authService = new AuthService({
-    userRepo,
-    passwordHasher: new BcryptPasswordHasher(),
-    tokenService,
-    loginThrottle: new LoginThrottle(
-      options.maxLoginAttempts,
-      options.loginLockoutMs
-    ),
-    clock,
-  });
-  const authController = new AuthController(authService);
+  const {
+    authenticate,
+    authController,
+    eventController,
+    bookingController,
+  } = createContainer(options);
 
   const authRateLimiter = rateLimit({
     windowMs: options.authRateLimitWindowMs ?? 15 * 60 * 1000,
@@ -110,14 +82,6 @@ export function createApp(options: AppOptions): Express {
       });
     },
   });
-
-  const eventRepo = new EventRepository(options.db);
-  const eventService = new EventService(eventRepo, clock);
-  const eventController = new EventController(eventService);
-
-  const bookingRepo = new BookingRepository(options.db, eventRepo);
-  const bookingService = new BookingService(bookingRepo, clock);
-  const bookingController = new BookingController(bookingService);
 
   app.use(
     '/api/auth',
