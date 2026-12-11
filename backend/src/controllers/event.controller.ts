@@ -1,14 +1,17 @@
 import { NextFunction, Request, Response } from 'express';
-import { EventService, SearchEventQuery } from '../services/event.service';
+import {
+  EventService,
+  PaginationQuery,
+  SearchEventQuery,
+} from '../services/event.service';
 
 export class EventController {
   constructor(private readonly eventService: EventService) {}
 
   public list = (req: Request, res: Response, next: NextFunction): void => {
     try {
-      const includePast = req.query.includePast === 'true';
-      const events = this.eventService.listEvents(includePast);
-      res.status(200).json({ events });
+      const result = this.eventService.listEvents(req.query as PaginationQuery);
+      res.status(200).json(result);
     } catch (err) {
       next(err);
     }
@@ -16,8 +19,8 @@ export class EventController {
 
   public search = (req: Request, res: Response, next: NextFunction): void => {
     try {
-      const events = this.eventService.searchEvents(req.query as SearchEventQuery);
-      res.status(200).json({ events });
+      const result = this.eventService.searchEvents(req.query as SearchEventQuery);
+      res.status(200).json(result);
     } catch (err) {
       next(err);
     }

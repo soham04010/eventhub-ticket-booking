@@ -1,10 +1,17 @@
 import crypto from 'crypto';
 import { BadRequestError, ConflictError, NotFoundError } from '../errors/AppError';
 import {
+  EventQueryOptions,
   EventRepository,
   EventSearchFilters,
 } from '../repositories/event.repository';
-import { Clock, EventEntity } from '../types';
+import {
+  Clock,
+  EventEntity,
+  EventSortField,
+  PaginatedEventsResult,
+  SortOrder,
+} from '../types';
 import {
   requireIsoDateTime,
   requireNonEmptyString,
@@ -25,7 +32,15 @@ export interface CreateEventInput {
 
 export type UpdateEventInput = Partial<CreateEventInput>;
 
-export interface SearchEventQuery {
+export interface PaginationQuery {
+  page?: string;
+  limit?: string;
+  sortBy?: string;
+  sortOrder?: string;
+  includePast?: string;
+}
+
+export interface SearchEventQuery extends PaginationQuery {
   name?: string;
   venue?: string;
   category?: string;
@@ -33,8 +48,16 @@ export interface SearchEventQuery {
   endDate?: string;
   minPrice?: string;
   maxPrice?: string;
-  includePast?: string;
 }
+
+const ALLOWED_SORT_FIELDS: ReadonlySet<EventSortField> = new Set([
+  'dateTime',
+  'ticketPrice',
+  'name',
+  'seatsAvailable',
+]);
+
+const MAX_PAGE_LIMIT = 100;
 
 export class EventService {
   constructor(
@@ -42,14 +65,19 @@ export class EventService {
     private readonly clock: Clock = () => new Date()
   ) {}
 
-  public listEvents(includePast = false): EventEntity[] {
-    return this.eventRepo.findAll({
-      includePast,
-      nowIso: this.clock().toISOString(),
-    });
+  public listEvents(query: PaginationQuery = {}): PaginatedEventsResult {
+    const queryOpts = this.parseQueryOptions(query);
+    return this.eventRepo.findAll(
+      {
+        includePast: query.includePast === 'true',
+        nowIso: this.clock().toISOString(),
+      },
+      queryOpts
+    );
   }
 
-  public searchEvents(query: SearchEventQuery): EventEntity[] {
+  public searchEvents(query: SearchEventQuery): PaginatedEventsResult {
+    const queryOpts = this.parseQueryOptions(query);
     const filters: EventSearchFilters = {
       nowIso: this.clock().toISOString(),
       includePast: query.includePast === 'true',
@@ -72,7 +100,7 @@ export class EventService {
     const maxPrice = this.parseOptionalPrice(query.maxPrice, 'maxPrice');
     if (maxPrice !== undefined) filters.maxPrice = maxPrice;
 
-    return this.eventRepo.search(filters);
+    return this.eventRepo.search(filters, queryOpts);
   }
 
   public getEventById(id: string): EventEntity {
@@ -178,6 +206,69 @@ export class EventService {
     if (!deleted) {
       throw new NotFoundError('Event not found', 'EVENT_NOT_FOUND', { eventId: id });
     }
+  }
+
+  private parseQueryOptions(query: PaginationQuery): EventQueryOptions {
+    const page = this.parsePositiveIntParam(query.page, 'page', 1);
+    const limit = this.parsePositiveIntParam(
+      query.limit,
+      'limit',
+      20,
+      MAX_PAGE_LIMIT
+    );
+
+    const rawSortBy = query.sortBy?.trim() || 'dateTime';
+    if (!ALLOWED_SORT_FIELDS.has(rawSortBy as EventSortField)) {
+      throw new BadRequestError(
+        `sortBy must be one of: ${Array.from(ALLOWED_SORT_FIELDS).join(', ')}`,
+        'VALIDATION_ERROR',
+        { field: 'sortBy' }
+      );
+    }
+
+    const rawSortOrder = (query.sortOrder?.trim() || 'asc').toLowerCase();
+    if (rawSortOrder !== 'asc' && rawSortOrder !== 'desc') {
+      throw new BadRequestError(
+        'sortOrder must be either "asc" or "desc"',
+        'VALIDATION_ERROR',
+        { field: 'sortOrder' }
+      );
+    }
+
+    return {
+      page,
+      limit,
+      sortBy: rawSortBy as EventSortField,
+      sortOrder: rawSortOrder as SortOrder,
+    };
+  }
+
+  private parsePositiveIntParam(
+    raw: string | undefined,
+    fieldName: string,
+    defaultValue: number,
+    maxValue?: number
+  ): number {
+    if (raw === undefined || raw === '') return defaultValue;
+    const trimmed = raw.trim();
+    if (!/^\d+$/.test(trimmed)) {
+      throw new BadRequestError(
+        `${fieldName} must be a positive whole number`,
+        'VALIDATION_ERROR',
+        { field: fieldName }
+      );
+    }
+    const parsed = Number(trimmed);
+    if (parsed < 1 || (maxValue !== undefined && parsed > maxValue)) {
+      throw new BadRequestError(
+        maxValue !== undefined
+          ? `${fieldName} must be between 1 and ${maxValue}`
+          : `${fieldName} must be at least 1`,
+        'VALIDATION_ERROR',
+        { field: fieldName }
+      );
+    }
+    return parsed;
   }
 
   private normalizeDescription(value: unknown): string | null {

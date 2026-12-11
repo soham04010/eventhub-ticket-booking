@@ -35,6 +35,21 @@ export interface EventEntity {
 
 export type BookingStatus = 'confirmed' | 'cancelled';
 
+export type EventSortField = 'dateTime' | 'ticketPrice' | 'name' | 'seatsAvailable';
+export type SortOrder = 'asc' | 'desc';
+
+export interface PaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface PaginatedEventsResult {
+  events: EventEntity[];
+  pagination: PaginationMeta;
+}
+
 export interface BookingEntity {
   id: string;
   userId: string;

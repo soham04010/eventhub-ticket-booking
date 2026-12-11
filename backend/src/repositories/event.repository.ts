@@ -1,5 +1,10 @@
 import Database from 'better-sqlite3';
-import { EventEntity } from '../types';
+import {
+  EventEntity,
+  EventSortField,
+  PaginatedEventsResult,
+  SortOrder,
+} from '../types';
 
 export interface EventSearchFilters {
   name?: string;
@@ -12,6 +17,20 @@ export interface EventSearchFilters {
   includePast?: boolean;
   nowIso: string;
 }
+
+export interface EventQueryOptions {
+  page: number;
+  limit: number;
+  sortBy: EventSortField;
+  sortOrder: SortOrder;
+}
+
+const SORT_COLUMN_MAP: Record<EventSortField, string> = {
+  dateTime: 'date_time',
+  ticketPrice: 'ticket_price',
+  name: 'name COLLATE NOCASE',
+  seatsAvailable: 'seats_available',
+};
 
 interface EventRow {
   id: string;
@@ -60,17 +79,30 @@ export class EventRepository {
     return row ? this.mapRow(row) : null;
   }
 
-  public findAll(opts: { includePast: boolean; nowIso: string }): EventEntity[] {
-    const query = opts.includePast
-      ? 'SELECT * FROM events ORDER BY date_time ASC'
-      : 'SELECT * FROM events WHERE date_time > ? ORDER BY date_time ASC';
-    const rows = opts.includePast
-      ? (this.db.prepare(query).all() as EventRow[])
-      : (this.db.prepare(query).all(opts.nowIso) as EventRow[]);
-    return rows.map((row) => this.mapRow(row));
+  public findAll(
+    opts: { includePast: boolean; nowIso: string },
+    queryOpts: EventQueryOptions = {
+      page: 1,
+      limit: 20,
+      sortBy: 'dateTime',
+      sortOrder: 'asc',
+    }
+  ): PaginatedEventsResult {
+    return this.search(
+      { includePast: opts.includePast, nowIso: opts.nowIso },
+      queryOpts
+    );
   }
 
-  public search(filters: EventSearchFilters): EventEntity[] {
+  public search(
+    filters: EventSearchFilters,
+    queryOpts: EventQueryOptions = {
+      page: 1,
+      limit: 20,
+      sortBy: 'dateTime',
+      sortOrder: 'asc',
+    }
+  ): PaginatedEventsResult {
     const conditions: string[] = [];
     const params: Array<string | number> = [];
 
@@ -116,11 +148,33 @@ export class EventRepository {
 
     const whereClause =
       conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-    const rows = this.db
-      .prepare(`SELECT * FROM events ${whereClause} ORDER BY date_time ASC`)
-      .all(...params) as EventRow[];
 
-    return rows.map((row) => this.mapRow(row));
+    const countRow = this.db
+      .prepare(`SELECT COUNT(*) AS total FROM events ${whereClause}`)
+      .get(...params) as { total: number };
+    const total = countRow.total;
+
+    const sortColumn = SORT_COLUMN_MAP[queryOpts.sortBy];
+    const sortDirection = queryOpts.sortOrder === 'desc' ? 'DESC' : 'ASC';
+    const offset = (queryOpts.page - 1) * queryOpts.limit;
+
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM events ${whereClause}
+         ORDER BY ${sortColumn} ${sortDirection}, date_time ASC, id ASC
+         LIMIT ? OFFSET ?`
+      )
+      .all(...params, queryOpts.limit, offset) as EventRow[];
+
+    return {
+      events: rows.map((row) => this.mapRow(row)),
+      pagination: {
+        page: queryOpts.page,
+        limit: queryOpts.limit,
+        total,
+        totalPages: total === 0 ? 0 : Math.ceil(total / queryOpts.limit),
+      },
+    };
   }
 
   public create(event: EventEntity): EventEntity {
