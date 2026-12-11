@@ -8,7 +8,7 @@ import {
   UnauthorizedError,
 } from '../errors/AppError';
 import { UserRepository } from '../repositories/user.repository';
-import { AuthPayload, PublicUser, User } from '../types';
+import { AuthPayload, Clock, PublicUser, User } from '../types';
 import { requireNonEmptyString } from '../utils/validation';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -22,7 +22,8 @@ export interface AuthResult {
 export class AuthService {
   constructor(
     private readonly userRepo: UserRepository,
-    private readonly jwtSecret: string
+    private readonly jwtSecret: string,
+    private readonly clock: Clock = () => new Date()
   ) {}
 
   public async register(input: {
@@ -53,7 +54,7 @@ export class AuthService {
       email,
       passwordHash,
       role: 'USER',
-      createdAt: new Date().toISOString(),
+      createdAt: this.clock().toISOString(),
     });
 
     return this.buildAuthResult(user);

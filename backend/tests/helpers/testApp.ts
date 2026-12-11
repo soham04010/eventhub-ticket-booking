@@ -8,7 +8,11 @@ import os from 'os';
 import path from 'path';
 import { createApp } from '../../src/app';
 import { createDatabase } from '../../src/db/database';
-import { UserRole } from '../../src/types';
+import { Clock, UserRole } from '../../src/types';
+
+export interface TestContextOptions {
+  clock?: Clock;
+}
 
 export interface TestContext {
   app: Express;
@@ -26,12 +30,12 @@ export interface TestContext {
 /**
  * Creates an isolated file-backed SQLite database and Express app for integration tests.
  */
-export function createTestContext(): TestContext {
+export function createTestContext(options?: TestContextOptions): TestContext {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'event-booking-test-'));
   const dbPath = path.join(tmpDir, 'test.db');
   const db = createDatabase(dbPath);
   const jwtSecret = 'test-jwt-secret-key';
-  const app = createApp({ db, jwtSecret });
+  const app = createApp({ db, jwtSecret, clock: options?.clock });
 
   const createUserWithToken = (opts?: {
     name?: string;

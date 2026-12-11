@@ -15,11 +15,13 @@ import { createEventRouter } from './routes/event.routes';
 import { AuthService } from './services/auth.service';
 import { BookingService } from './services/booking.service';
 import { EventService } from './services/event.service';
+import { Clock } from './types';
 
 export interface AppOptions {
   db: Database.Database;
   jwtSecret: string;
   corsOrigin?: string;
+  clock?: Clock;
 }
 
 /**
@@ -39,17 +41,18 @@ export function createApp(options: AppOptions): Express {
     res.status(200).json({ status: 'ok' });
   });
 
+  const clock: Clock = options.clock ?? (() => new Date());
   const authenticate = createAuthMiddleware(options.jwtSecret);
   const userRepo = new UserRepository(options.db);
-  const authService = new AuthService(userRepo, options.jwtSecret);
+  const authService = new AuthService(userRepo, options.jwtSecret, clock);
   const authController = new AuthController(authService);
 
   const eventRepo = new EventRepository(options.db);
-  const eventService = new EventService(eventRepo);
+  const eventService = new EventService(eventRepo, clock);
   const eventController = new EventController(eventService);
 
   const bookingRepo = new BookingRepository(options.db, eventRepo);
-  const bookingService = new BookingService(bookingRepo);
+  const bookingService = new BookingService(bookingRepo, clock);
   const bookingController = new BookingController(bookingService);
 
   app.use('/api/auth', createAuthRouter(authController, authenticate));

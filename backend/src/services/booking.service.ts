@@ -1,10 +1,13 @@
 import crypto from 'crypto';
 import { BookingRepository } from '../repositories/booking.repository';
-import { BookingEntity, BookingWithEvent, EventEntity } from '../types';
+import { BookingEntity, BookingWithEvent, Clock, EventEntity } from '../types';
 import { requireWholeNumber } from '../utils/validation';
 
 export class BookingService {
-  constructor(private readonly bookingRepo: BookingRepository) {}
+  constructor(
+    private readonly bookingRepo: BookingRepository,
+    private readonly clock: Clock = () => new Date()
+  ) {}
 
   public bookTickets(params: {
     userId: string;
@@ -12,12 +15,14 @@ export class BookingService {
     tickets: unknown;
   }): { booking: BookingEntity; event: EventEntity } {
     const ticketCount = requireWholeNumber(params.tickets, 'Tickets', 1);
+    const now = this.clock();
     return this.bookingRepo.createBookingAtomic({
       bookingId: crypto.randomUUID(),
       userId: params.userId,
       eventId: params.eventId,
       tickets: ticketCount,
-      nowIso: new Date().toISOString(),
+      nowIso: now.toISOString(),
+      nowMs: now.getTime(),
     });
   }
 
@@ -26,7 +31,7 @@ export class BookingService {
     return this.bookingRepo.addSeatsAtomic(
       params.eventId,
       seatCount,
-      new Date().toISOString()
+      this.clock().toISOString()
     );
   }
 
@@ -38,10 +43,12 @@ export class BookingService {
     bookingId: string;
     userId: string;
   }): { booking: BookingEntity; event: EventEntity } {
+    const now = this.clock();
     return this.bookingRepo.cancelBookingAtomic({
       bookingId: params.bookingId,
       userId: params.userId,
-      nowIso: new Date().toISOString(),
+      nowIso: now.toISOString(),
+      nowMs: now.getTime(),
     });
   }
 }

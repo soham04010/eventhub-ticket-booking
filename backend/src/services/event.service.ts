@@ -4,7 +4,7 @@ import {
   EventRepository,
   EventSearchFilters,
 } from '../repositories/event.repository';
-import { EventEntity } from '../types';
+import { Clock, EventEntity } from '../types';
 import {
   requireIsoDateTime,
   requireNonEmptyString,
@@ -37,18 +37,21 @@ export interface SearchEventQuery {
 }
 
 export class EventService {
-  constructor(private readonly eventRepo: EventRepository) {}
+  constructor(
+    private readonly eventRepo: EventRepository,
+    private readonly clock: Clock = () => new Date()
+  ) {}
 
   public listEvents(includePast = false): EventEntity[] {
     return this.eventRepo.findAll({
       includePast,
-      nowIso: new Date().toISOString(),
+      nowIso: this.clock().toISOString(),
     });
   }
 
   public searchEvents(query: SearchEventQuery): EventEntity[] {
     const filters: EventSearchFilters = {
-      nowIso: new Date().toISOString(),
+      nowIso: this.clock().toISOString(),
       includePast: query.includePast === 'true',
     };
 
@@ -94,7 +97,7 @@ export class EventService {
       throw new ConflictError(`An event with event code "${eventCode}" already exists`);
     }
 
-    const now = new Date().toISOString();
+    const now = this.clock().toISOString();
     return this.eventRepo.create({
       id: crypto.randomUUID(),
       eventCode,
@@ -156,7 +159,7 @@ export class EventService {
         input.description !== undefined
           ? this.normalizeDescription(input.description)
           : existing.description,
-      updatedAt: new Date().toISOString(),
+      updatedAt: this.clock().toISOString(),
     };
 
     return this.eventRepo.update(updated);
@@ -190,10 +193,6 @@ export class EventService {
     const normalized = dateOnlyMatch
       ? `${raw}${bound === 'start' ? 'T00:00:00.000Z' : 'T23:59:59.999Z'}`
       : raw;
-    const parsed = new Date(normalized);
-    if (Number.isNaN(parsed.getTime())) {
-      throw new BadRequestError(`Invalid ${bound}Date filter`);
-    }
-    return parsed.toISOString();
+    return requireIsoDateTime(normalized, `${bound}Date`);
   }
 }

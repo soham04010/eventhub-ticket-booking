@@ -1,5 +1,7 @@
 export type UserRole = 'USER' | 'ADMIN';
 
+export type Clock = () => Date;
+
 export interface User {
   id: string;
   name: string;

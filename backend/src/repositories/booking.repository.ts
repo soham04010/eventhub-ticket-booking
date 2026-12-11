@@ -88,8 +88,12 @@ export class BookingRepository {
     return event;
   }
 
-  private assertEventUpcoming(event: EventEntity, errorMessage: string): void {
-    if (new Date(event.dateTime).getTime() <= Date.now()) {
+  private assertEventUpcoming(
+    event: EventEntity,
+    nowMs: number,
+    errorMessage: string
+  ): void {
+    if (new Date(event.dateTime).getTime() <= nowMs) {
       throw new BadRequestError(errorMessage);
     }
   }
@@ -100,6 +104,7 @@ export class BookingRepository {
     eventId: string;
     tickets: number;
     nowIso: string;
+    nowMs: number;
   }): { booking: BookingEntity; event: EventEntity } {
     // Safety: better-sqlite3 runs transactions synchronously inside a single SQLite
     // IMMEDIATE write lock (`BEGIN IMMEDIATE`), serializing concurrent writers at the
@@ -112,6 +117,7 @@ export class BookingRepository {
       const event = this.requireExistingEvent(params.eventId);
       this.assertEventUpcoming(
         event,
+        params.nowMs,
         'Cannot book tickets for an event that has already started or passed'
       );
 
@@ -166,6 +172,7 @@ export class BookingRepository {
     bookingId: string;
     userId: string;
     nowIso: string;
+    nowMs: number;
   }): { booking: BookingEntity; event: EventEntity } {
     // Safety: Executing inside `BEGIN IMMEDIATE` ensures parallel cancel requests
     // serialize on the write lock. Guarding the state transition with a conditional
@@ -188,6 +195,7 @@ export class BookingRepository {
       const event = this.requireExistingEvent(row.event_id);
       this.assertEventUpcoming(
         event,
+        params.nowMs,
         'Cannot cancel a booking after the event has already started'
       );
 
