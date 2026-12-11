@@ -1,14 +1,20 @@
 import { useState } from 'react';
-import { CalendarSearch, Sparkles } from 'lucide-react';
+import { AlertCircle, CalendarSearch, RotateCcw, Sparkles } from 'lucide-react';
 import { EventSearchParams } from '../api/client';
 import { EventItem } from '../types';
+import { isEventStarted } from '../utils/format';
 import { BookingModal } from './BookingModal';
+import { CategoryTiles } from './CategoryTiles';
 import { EventCard } from './EventCard';
 import { EventFilters } from './EventFilters';
+import { HappeningSoonCarousel } from './HappeningSoonCarousel';
+import { TrustStrip } from './TrustStrip';
 
 interface EventsDashboardProps {
   events: EventItem[];
   loading: boolean;
+  error?: string | null;
+  onRetry?: () => void;
   onSearch: (params: EventSearchParams) => void;
   onBookTickets: (eventId: string, tickets: number) => Promise<void>;
   activeFilters?: EventSearchParams;
@@ -18,6 +24,8 @@ interface EventsDashboardProps {
 export function EventsDashboard({
   events,
   loading,
+  error = null,
+  onRetry,
   onSearch,
   onBookTickets,
   activeFilters,
@@ -26,6 +34,17 @@ export function EventsDashboard({
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
 
   const totalSeats = events.reduce((sum, evt) => sum + evt.seatsAvailable, 0);
+
+  const happeningSoonEvents = !isSearchResults
+    ? events
+        .filter((evt) => !isEventStarted(evt.dateTime))
+        .slice()
+        .sort(
+          (a, b) =>
+            new Date(a.dateTime).getTime() - new Date(b.dateTime).getTime()
+        )
+        .slice(0, 6)
+    : [];
 
   return (
     <section aria-labelledby="events-heading">
@@ -64,7 +83,7 @@ export function EventsDashboard({
         </div>
       </div>
 
-      <div className="mx-auto max-w-7xl px-4 pb-12 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl space-y-8 px-4 pb-12 sm:px-6 lg:px-8">
         <div className="-mt-10 sm:-mt-12">
           <EventFilters
             key={JSON.stringify(activeFilters ?? {})}
@@ -73,8 +92,27 @@ export function EventsDashboard({
           />
         </div>
 
-        <div className="mt-8 space-y-6">
-          {isSearchResults && (
+        <TrustStrip />
+
+        <CategoryTiles
+          selectedCategory={activeFilters?.category ?? ''}
+          onSelectCategory={(category) =>
+            onSearch({
+              ...(activeFilters ?? {}),
+              category,
+            })
+          }
+        />
+
+        {!isSearchResults && !loading && !error && happeningSoonEvents.length > 0 && (
+          <HappeningSoonCarousel
+            events={happeningSoonEvents}
+            onBookClick={(evt) => setSelectedEvent(evt)}
+          />
+        )}
+
+        <div className="space-y-6">
+          {isSearchResults ? (
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
               <div>
                 <h2 className="font-display text-xl font-bold text-[var(--text-primary)]">
@@ -92,6 +130,12 @@ export function EventsDashboard({
                 Back to all upcoming events
               </button>
             </div>
+          ) : (
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-lg font-bold text-[var(--text-primary)] sm:text-xl">
+                All Upcoming Events
+              </h2>
+            </div>
           )}
 
           {loading ? (
@@ -104,23 +148,46 @@ export function EventsDashboard({
               {[1, 2, 3].map((n) => (
                 <div
                   key={n}
-                  className="flex h-64 flex-col justify-between rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5 shadow-[var(--shadow-card)] animate-pulse motion-reduce:animate-none"
+                  className="flex h-80 flex-col justify-between overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] animate-pulse motion-reduce:animate-none"
                 >
-                  <div className="space-y-3">
-                    <div className="flex justify-between">
-                      <div className="h-5 w-20 rounded-full bg-[var(--surface-subtle)]" />
-                      <div className="h-4 w-24 rounded bg-[var(--surface-subtle)]" />
-                    </div>
+                  <div className="h-24 w-full bg-[var(--surface-subtle)]" />
+                  <div className="space-y-3 p-5">
                     <div className="h-6 w-3/4 rounded bg-[var(--surface-subtle)]" />
                     <div className="h-4 w-full rounded bg-[var(--surface-subtle)]" />
                     <div className="h-4 w-2/3 rounded bg-[var(--surface-subtle)]" />
                   </div>
-                  <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-4">
-                    <div className="h-6 w-16 rounded bg-[var(--surface-subtle)]" />
+                  <div className="flex items-center justify-between border-t border-[var(--border-subtle)] p-5 pt-4">
+                    <div className="h-6 w-20 rounded bg-[var(--surface-subtle)]" />
                     <div className="h-10 w-28 rounded-xl bg-[var(--surface-subtle)]" />
                   </div>
                 </div>
               ))}
+            </div>
+          ) : error ? (
+            <div
+              role="alert"
+              className="rounded-2xl border p-8 text-center shadow-[var(--shadow-card)]"
+              style={{
+                backgroundColor: 'var(--danger-bg)',
+                borderColor: 'var(--danger-border)',
+                color: 'var(--danger-text)',
+              }}
+            >
+              <AlertCircle className="mx-auto h-10 w-10" aria-hidden="true" />
+              <p className="mt-3 font-display text-base font-bold">{error}</p>
+              <p className="mt-1 text-sm opacity-90">
+                Please check your connection and try loading events again.
+              </p>
+              {onRetry && (
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--color-cta)] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--color-cta-hover)]"
+                >
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                  Retry
+                </button>
+              )}
             </div>
           ) : events.length === 0 ? (
             <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-10 text-center shadow-[var(--shadow-card)]">
@@ -132,7 +199,7 @@ export function EventsDashboard({
                 No upcoming events match your search criteria.
               </p>
               <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                Try resetting your filters or check back later for new listings.
+                Try clearing filters, expanding your date range, or browsing all categories.
               </p>
               <button
                 type="button"
@@ -143,7 +210,11 @@ export function EventsDashboard({
               </button>
             </div>
           ) : (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div
+              role="region"
+              aria-label="All upcoming events"
+              className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
+            >
               {events.map((event) => (
                 <EventCard
                   key={event.id}

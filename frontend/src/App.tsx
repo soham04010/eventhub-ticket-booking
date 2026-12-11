@@ -62,6 +62,7 @@ export function App() {
     initialRoute.searchParams
   );
   const [events, setEvents] = useState<EventItem[]>([]);
+  const [eventsError, setEventsError] = useState<string | null>(null);
   const [adminEvents, setAdminEvents] = useState<EventItem[]>([]);
   const [bookings, setBookings] = useState<BookingItem[]>([]);
   const [loadingEvents, setLoadingEvents] = useState(false);
@@ -99,9 +100,14 @@ export function App() {
 
   const loadEvents = useCallback(async (authToken: string) => {
     setLoadingEvents(true);
+    setEventsError(null);
     try {
       const { events: upcoming } = await apiClient.getEvents(authToken, false);
       setEvents(upcoming);
+    } catch (err) {
+      setEventsError(
+        err instanceof Error ? err.message : 'Unable to load upcoming events'
+      );
     } finally {
       setLoadingEvents(false);
     }
@@ -110,11 +116,17 @@ export function App() {
   const loadSearchedEvents = useCallback(
     async (authToken: string, params: EventSearchParams) => {
       setLoadingEvents(true);
+      setEventsError(null);
       try {
         const res = hasSearchFilters(params)
           ? await apiClient.searchEvents(authToken, params)
           : await apiClient.getEvents(authToken, false);
         setEvents(res.events);
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : 'Unable to load upcoming events';
+        setEventsError(message);
+        throw err;
       } finally {
         setLoadingEvents(false);
       }
@@ -414,6 +426,13 @@ export function App() {
           <EventsDashboard
             events={events}
             loading={loadingEvents}
+            error={eventsError}
+            onRetry={() => {
+              if (!token) return;
+              void (isSearchResults
+                ? loadSearchedEvents(token, activeSearchParams).catch(() => {})
+                : loadEvents(token));
+            }}
             onSearch={handleSearch}
             onBookTickets={handleBookTickets}
             activeFilters={activeSearchParams}
