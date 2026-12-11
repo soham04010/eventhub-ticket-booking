@@ -2,7 +2,13 @@ import { FormEvent, useState } from 'react';
 import { Pencil, Plus, PlusCircle, Trash2 } from 'lucide-react';
 import { EventFormPayload } from '../api/client';
 import { EventItem } from '../types';
-import { formatCurrency, formatDateTime, toLocalDateTimeInput } from '../utils/format';
+import {
+  EVENT_CATEGORIES,
+  formatCurrency,
+  formatDateTime,
+  toLocalDateTimeInput,
+} from '../utils/format';
+import { ConfirmDialog } from './ConfirmDialog';
 
 interface AdminPanelProps {
   events: EventItem[];
@@ -11,8 +17,6 @@ interface AdminPanelProps {
   onDeleteEvent: (id: string) => Promise<void>;
   onAddSeats: (eventId: string, seats: number) => Promise<void>;
 }
-
-const CATEGORIES = ['concert', 'conference', 'sports', 'theatre', 'workshop', 'other'];
 
 export function AdminPanel({
   events,
@@ -33,6 +37,7 @@ export function AdminPanel({
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [customSeats, setCustomSeats] = useState<Record<string, string>>({});
+  const [pendingDelete, setPendingDelete] = useState<EventItem | null>(null);
 
   const resetForm = () => {
     setEditingId(null);
@@ -63,6 +68,13 @@ export function AdminPanel({
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setFormError(null);
+
+    const parsedDate = new Date(dateTime);
+    if (!dateTime || Number.isNaN(parsedDate.getTime())) {
+      setFormError('Please provide a valid date and time for the event.');
+      return;
+    }
+
     setSubmitting(true);
     try {
       const payload: EventFormPayload = {
@@ -70,7 +82,7 @@ export function AdminPanel({
         name: name.trim(),
         venue: venue.trim(),
         category,
-        dateTime: new Date(dateTime).toISOString(),
+        dateTime: parsedDate.toISOString(),
         ticketPrice: Number(ticketPrice),
         seatsAvailable: Number(seatsAvailable),
         description: description.trim() || undefined,
@@ -89,23 +101,33 @@ export function AdminPanel({
     }
   };
 
+  const handleConfirmedDelete = async () => {
+    if (!pendingDelete) return;
+    const targetId = pendingDelete.id;
+    setPendingDelete(null);
+    await onDeleteEvent(targetId);
+  };
+
   const inputClass =
-    'w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none';
+    'min-h-[44px] w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-400 focus:border-indigo-500';
 
   return (
-    <section className="space-y-8">
+    <section aria-labelledby="admin-heading" className="space-y-8">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
+        <h1
+          id="admin-heading"
+          className="text-2xl font-bold tracking-tight text-white sm:text-3xl"
+        >
           Admin Console
         </h1>
-        <p className="mt-1 text-sm text-slate-400">
+        <p className="mt-1 text-sm text-slate-300">
           Create new events, update existing details, add seat inventory, or remove listings.
         </p>
       </div>
 
       <form
         onSubmit={handleSubmit}
-        className="rounded-2xl border border-slate-800 bg-slate-900/75 p-6 shadow-xl"
+        className="rounded-2xl border border-slate-800 bg-slate-900/80 p-6 shadow-xl"
       >
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold text-white">
@@ -115,7 +137,7 @@ export function AdminPanel({
             <button
               type="button"
               onClick={resetForm}
-              className="text-xs font-medium text-slate-400 hover:text-white"
+              className="min-h-[44px] rounded-lg px-3 text-xs font-semibold text-slate-300 hover:bg-slate-800 hover:text-white"
             >
               Cancel Edit
             </button>
@@ -123,7 +145,10 @@ export function AdminPanel({
         </div>
 
         {formError && (
-          <div className="mt-4 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-sm text-rose-200">
+          <div
+            role="alert"
+            className="mt-4 rounded-xl border border-rose-500/40 bg-rose-500/15 px-4 py-2.5 text-sm text-rose-100"
+          >
             {formError}
           </div>
         )}
@@ -184,7 +209,7 @@ export function AdminPanel({
               onChange={(e) => setCategory(e.target.value)}
               className={inputClass}
             >
-              {CATEGORIES.map((cat) => (
+              {EVENT_CATEGORIES.map((cat) => (
                 <option key={cat} value={cat}>
                   {cat.charAt(0).toUpperCase() + cat.slice(1)}
                 </option>
@@ -259,9 +284,9 @@ export function AdminPanel({
           <button
             type="submit"
             disabled={submitting}
-            className="inline-flex items-center gap-2 rounded-xl bg-indigo-500 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 transition hover:bg-indigo-400 disabled:opacity-60"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-600/25 transition hover:bg-indigo-500 disabled:opacity-60"
           >
-            <PlusCircle className="h-4 w-4" />
+            <PlusCircle className="h-4 w-4" aria-hidden="true" />
             {submitting
               ? 'Saving...'
               : editingId
@@ -282,38 +307,39 @@ export function AdminPanel({
             return (
               <div
                 key={event.id}
-                className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 lg:flex-row lg:items-center"
+                className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900/80 p-4 lg:flex-row lg:items-center"
               >
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-xs font-semibold text-indigo-300">
                       {event.eventCode}
                     </span>
-                    <span className="rounded-md bg-slate-800 px-2 py-0.5 text-xs capitalize text-slate-300">
+                    <span className="rounded-md bg-slate-800 px-2 py-0.5 text-xs capitalize text-slate-200">
                       {event.category}
                     </span>
-                    <span className="text-xs text-slate-400">
+                    <span className="text-xs text-slate-300">
                       {formatDateTime(event.dateTime)}
                     </span>
                   </div>
                   <h3 className="mt-1 font-semibold text-white">{event.name}</h3>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-slate-300">
                     {event.venue} • {formatCurrency(event.ticketPrice)} •{' '}
-                    <strong className="text-emerald-400">{event.seatsAvailable}</strong> seats left
+                    <strong className="text-emerald-300">{event.seatsAvailable}</strong> seats left
                   </p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
+                    aria-label={`+25 seats for ${event.name}`}
                     onClick={() => onAddSeats(event.id, 25)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/20"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-emerald-400/35 bg-emerald-500/15 px-3 py-2 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25"
                   >
-                    <Plus className="h-3.5 w-3.5" />
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                     +25 Seats
                   </button>
 
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1.5">
                     <input
                       type="number"
                       min="1"
@@ -327,10 +353,11 @@ export function AdminPanel({
                           [event.id]: e.target.value,
                         }))
                       }
-                      className="w-16 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white"
+                      className="min-h-[44px] w-20 rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-white placeholder-slate-400"
                     />
                     <button
                       type="button"
+                      aria-label={`Add custom seats for ${event.name}`}
                       onClick={() => {
                         const qty = Number(seatInput);
                         if (Number.isInteger(qty) && qty >= 1) {
@@ -338,7 +365,7 @@ export function AdminPanel({
                           setCustomSeats((prev) => ({ ...prev, [event.id]: '' }));
                         }
                       }}
-                      className="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
+                      className="min-h-[44px] rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-100 hover:bg-slate-700"
                     >
                       Add
                     </button>
@@ -346,19 +373,21 @@ export function AdminPanel({
 
                   <button
                     type="button"
+                    aria-label={`Edit ${event.name}`}
                     onClick={() => startEdit(event)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-100 transition hover:bg-slate-700"
                   >
-                    <Pencil className="h-3.5 w-3.5" />
+                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                     Edit
                   </button>
 
                   <button
                     type="button"
-                    onClick={() => onDeleteEvent(event.id)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20"
+                    aria-label={`Delete ${event.name}`}
+                    onClick={() => setPendingDelete(event)}
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-rose-500/40 bg-rose-500/15 px-3 py-2 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/25"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     Delete
                   </button>
                 </div>
@@ -367,6 +396,20 @@ export function AdminPanel({
           })}
         </div>
       </div>
+
+      <ConfirmDialog
+        isOpen={Boolean(pendingDelete)}
+        title="Delete event?"
+        description={
+          pendingDelete
+            ? `Permanently delete "${pendingDelete.name}" (${pendingDelete.eventCode}) and all associated bookings? This action cannot be undone.`
+            : ''
+        }
+        cancelLabel="Keep Event"
+        confirmLabel="Confirm Delete"
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={handleConfirmedDelete}
+      />
     </section>
   );
 }

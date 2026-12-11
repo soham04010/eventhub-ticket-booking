@@ -1,5 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
-import { apiClient, EventFormPayload, EventSearchParams } from './api/client';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { X } from 'lucide-react';
+import {
+  apiClient,
+  ApiError,
+  EventFormPayload,
+  EventSearchParams,
+} from './api/client';
 import { AdminPanel } from './components/AdminPanel';
 import { AuthPage } from './components/AuthPage';
 import { EventsDashboard } from './components/EventsDashboard';
@@ -25,11 +31,18 @@ export function App() {
   const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(
     null
   );
+  const toastTimerRef = useRef<number | null>(null);
 
-  const showToast = (type: 'success' | 'error', text: string) => {
+  const showToast = useCallback((type: 'success' | 'error', text: string) => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
     setToast({ type, text });
-    window.setTimeout(() => setToast(null), 4000);
-  };
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, 4500);
+  }, []);
 
   const handleLogout = useCallback(() => {
     localStorage.removeItem(TOKEN_STORAGE_KEY);
@@ -80,15 +93,23 @@ export function App() {
           loadBookings(token),
           currentUser.role === 'ADMIN' ? loadAdminEvents(token) : Promise.resolve(),
         ]);
-      } catch {
-        if (!cancelled) handleLogout();
+      } catch (err) {
+        if (cancelled) return;
+        if (err instanceof ApiError && err.status === 401) {
+          handleLogout();
+        } else {
+          showToast(
+            'error',
+            err instanceof Error ? err.message : 'Unable to reach server'
+          );
+        }
       }
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [token, handleLogout, loadEvents, loadBookings, loadAdminEvents]);
+  }, [token, handleLogout, loadEvents, loadBookings, loadAdminEvents, showToast]);
 
   const handleLogin = async (payload: { email: string; password: string }) => {
     setAuthError(null);
@@ -160,11 +181,31 @@ export function App() {
 
   const handleCancelBooking = async (bookingId: string) => {
     if (!token) return;
+    const previousBookings = bookings;
+    const previousEvents = events;
+    const targetBooking = bookings.find((b) => b.id === bookingId);
+
+    // Optimistic update: mark cancelled & restore seats immediately, rolling back on failure
+    if (targetBooking) {
+      setBookings((prev) =>
+        prev.map((b) => (b.id === bookingId ? { ...b, status: 'cancelled' } : b))
+      );
+      setEvents((prev) =>
+        prev.map((evt) =>
+          evt.id === targetBooking.eventId
+            ? { ...evt, seatsAvailable: evt.seatsAvailable + targetBooking.tickets }
+            : evt
+        )
+      );
+    }
+
     try {
       await apiClient.cancelBooking(token, bookingId);
       await refreshAllData();
       showToast('success', 'Booking cancelled and seats returned.');
     } catch (err) {
+      setBookings(previousBookings);
+      setEvents(previousEvents);
       showToast('error', err instanceof Error ? err.message : 'Cancellation failed');
     }
   };
@@ -221,6 +262,13 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-xl focus:bg-indigo-600 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+      >
+        Skip to main content
+      </a>
+
       <Navbar
         user={user}
         activeView={activeView}
@@ -229,21 +277,34 @@ export function App() {
       />
 
       {toast && (
-        <div className="fixed right-5 bottom-5 z-50">
+        <div className="fixed right-4 bottom-4 z-50 max-w-sm">
           <div
-            role="status"
-            className={`rounded-xl border px-4 py-3 text-sm font-medium shadow-2xl backdrop-blur ${
+            role={toast.type === 'error' ? 'alert' : 'status'}
+            aria-live={toast.type === 'error' ? 'assertive' : 'polite'}
+            className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-medium shadow-2xl backdrop-blur ${
               toast.type === 'success'
-                ? 'border-emerald-500/40 bg-emerald-950/90 text-emerald-200'
-                : 'border-rose-500/40 bg-rose-950/90 text-rose-200'
+                ? 'border-emerald-400/40 bg-emerald-950/95 text-emerald-100'
+                : 'border-rose-400/40 bg-rose-950/95 text-rose-100'
             }`}
           >
-            {toast.text}
+            <span>{toast.text}</span>
+            <button
+              type="button"
+              aria-label="Dismiss notification"
+              onClick={() => setToast(null)}
+              className="rounded-lg p-1 text-current/80 hover:bg-white/10 hover:text-white"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
           </div>
         </div>
       )}
 
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 focus:outline-none"
+      >
         {activeView === 'events' && (
           <EventsDashboard
             events={events}
@@ -258,6 +319,7 @@ export function App() {
             bookings={bookings}
             loading={loadingBookings}
             onCancelBooking={handleCancelBooking}
+            onExploreEvents={() => setActiveView('events')}
           />
         )}
 
