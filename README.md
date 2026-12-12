@@ -252,81 +252,83 @@ npm run build
 npm run test:e2e
 ```
 
-### Suite Summary (Verified After Commit `56dcbff`)
+### Suite Summary (Verified After Commit `bef1783`)
 - **Lint & Typecheck**: `npm run lint` (`0` errors) and `npm run typecheck` (`0` errors) across both `backend` and `frontend`.
-- **Production Builds**: `npm run build` (`tsc` + `vite build`) succeeded with exit code `0`.
-- **Backend Suite (`vitest run --coverage`)**: **7 test files passed (58 / 58 tests passing)**:
-  - `tests/auth.test.ts` — 10 passed
-  - `tests/events.test.ts` — 18 passed
+- **Production Builds**: `npm run build` (`tsc` + `tsc -b && vite build`) succeeded with exit code `0`.
+- **Backend Suite (`vitest run --coverage`)**: **10 test files passed (84 / 84 tests passing)**:
+  - `tests/auth.test.ts` — 12 passed
+  - `tests/events.test.ts` — 19 passed
   - `tests/bookings.test.ts` — 15 passed (includes 30-way concurrent oversell & 10-way parallel cancel tests)
-  - `tests/database.test.ts` — 5 passed (raw SQL constraint bypass proofs)
-  - `tests/timeBoundaries.test.ts` — 3 passed (UTC normalization + injectable clock boundaries)
+  - `tests/eventDetailsAndHosting.test.ts` — 9 passed (performers, coordinates/bounds, cascade delete, `/api/health`, `createAdminAccount`)
+  - `tests/pricingAndUrgency.test.ts` — 7 passed (discounts, `price_history`, `expectedPrice` guard, urgency thresholds)
+  - `tests/database.test.ts` — 7 passed (raw SQL constraint bypass proofs)
+  - `tests/ticketCodesAndCheckIn.test.ts` — 5 passed (`EVT-XXXX-XXXX` crypto generation, collision retry, migration backfill, verify/check-in)
   - `tests/security.test.ts` — 4 passed (Helmet, strict CORS, rate limiting, brute-force lockout)
+  - `tests/timeBoundaries.test.ts` — 3 passed (UTC normalization + injectable clock boundaries)
   - `tests/openapi.test.ts` — 3 passed (Swagger UI, OpenAPI 3.0.3, router-vs-spec drift test)
-- **Frontend Suite (`vitest run --coverage`)**: **6 test files passed (11 / 11 tests passing, 0 `axe-core` violations)**:
-  - `tests/apiClient.test.ts` — 2 passed
-  - `tests/AuthPage.test.tsx` — 2 passed
+- **Frontend Suite (`vitest run --coverage`)**: **17 test files passed (64 / 64 tests passing, 0 `axe-core` violations)**:
+  - `tests/DesignPolish.test.tsx` — 8 passed
+  - `tests/AuthPage.test.tsx` — 6 passed
+  - `tests/PricingAndUrgency.test.tsx` — 6 passed
+  - `tests/AdminPanel.test.tsx` — 5 passed
+  - `tests/MicroInteractionsA11y.test.tsx` — 5 passed (dual-theme light/dark `axe-core` AA audit + focus traps)
+  - `tests/EventDetailPage.test.tsx` — 4 passed
+  - `tests/MarketplaceDiscovery.test.tsx` — 4 passed
+  - `tests/TicketAndVerify.test.tsx` — 4 passed
+  - `tests/EventDetailsAndMap.test.tsx` — 3 passed
   - `tests/EventsDashboard.test.tsx` — 3 passed
+  - `tests/EventsResultsPage.test.tsx` — 3 passed
+  - `tests/HeroSearch.test.tsx` — 3 passed
+  - `tests/ThemeAndNavbar.test.tsx` — 3 passed
+  - `tests/MobileResponsive.test.tsx` — 2 passed
   - `tests/MyBookingsPage.test.tsx` — 2 passed
-  - `tests/AdminPanel.test.tsx` — 1 passed
+  - `tests/apiClient.test.ts` — 2 passed
   - `tests/AppFlow.test.tsx` — 1 passed
 - **Playwright End-to-End (`npm run test:e2e`)**: **1 / 1 full-lifecycle E2E test passed** (`e2e/booking-flow.spec.ts`) against real Express + fresh temporary SQLite file.
 
-### Backend Coverage Per File (`v8`)
+### Backend Coverage Per Area (`v8`)
 
-| File | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s |
+| File / Module | % Stmts | % Branch | % Funcs | % Lines | Notes / Uncovered Lines |
 | :--- | ---: | ---: | ---: | ---: | :--- |
-| **All files** | **96.35** | **89.91** | **96.24** | **96.35** | |
-| `src/app.ts` | 100 | 100 | 100 | 100 | — |
+| **All files** | **95.54** | **87.69** | **97.04** | **95.54** | |
+| `src/app.ts` | 92.72 | 100 | 80 | 92.72 | `100–107` (listen/fallback handler) |
 | `src/container.ts` | 100 | 100 | 100 | 100 | — |
-| `src/config/env.ts` | 0 | 0 | 0 | 0 | 1–30 |
-| `src/controllers/auth.controller.ts` | 100 | 100 | 100 | 100 | — |
-| `src/controllers/booking.controller.ts` | 97.05 | 90 | 100 | 97.05 | 56–57 |
-| `src/controllers/controllerUtils.ts` | 75 | 50 | 100 | 75 | 7–8, 15 |
-| `src/controllers/event.controller.ts` | 100 | 100 | 100 | 100 | — |
-| `src/db/database.ts` | 92.85 | 87.5 | 75 | 92.85 | 21–22 |
-| `src/db/migrations.ts` | 100 | 100 | 75 | 100 | — |
+| `src/config/env.ts` | 92.59 | 45 | 100 | 92.59 | `33–34` |
+| `src/config/urgency.ts` | 100 | 100 | 100 | 100 | — |
+| `src/controllers/` (all 4 files) | 97.23 | 90 | 100 | 97.23 | `auth` `100%`, `booking` `98.23%`, `event` `97.33%`, `controllerUtils` `75%` |
+| `src/db/database.ts` | 100 | 100 | 75 | 100 | — |
+| `src/db/migrations.ts` | 98.18 | 94.11 | 100 | 98.18 | `203–204` |
+| `src/db/createAdmin.ts` | 58.33 | 33.33 | 50 | 58.33 | CLI entrypoint branches |
 | `src/errors/AppError.ts` | 100 | 100 | 100 | 100 | — |
-| `src/middleware/auth.middleware.ts` | 84.44 | 76.92 | 100 | 84.44 | 17, 33–35, 55–57 |
-| `src/middleware/error.middleware.ts` | 51.42 | 33.33 | 100 | 51.42 | 22–39 |
-| `src/openapi/routeIntrospector.ts` | 96.92 | 66.66 | 100 | 96.92 | 97–98 |
-| `src/openapi/spec.ts` | 100 | 75 | 100 | 100 | 310 |
+| `src/middleware/auth.middleware.ts` | 84.44 | 76.92 | 100 | 84.44 | `17, 33–35, 55–57` |
+| `src/middleware/error.middleware.ts` | 51.42 | 33.33 | 100 | 51.42 | `22–39` |
+| `src/openapi/` (`routeIntrospector`, `spec`) | 99.69 | 67.64 | 100 | 99.69 | `spec` `100%` stmts, `routeIntrospector` `96.92%` |
 | `src/ports/index.ts` | 0 | 0 | 0 | 0 | *(TypeScript interfaces only)* |
-| `src/repositories/booking.repository.ts` | 97.64 | 95.45 | 100 | 97.64 | 200–203 |
-| `src/repositories/event.repository.ts` | 100 | 96.29 | 100 | 100 | 138 |
-| `src/repositories/user.repository.ts` | 100 | 100 | 100 | 100 | — |
-| `src/routes/*.ts` | 100 | 100 | 100 | 100 | — |
-| `src/services/auth.service.ts` | 100 | 92.85 | 100 | 100 | 42 |
-| `src/services/booking.service.ts` | 100 | 100 | 83.33 | 100 | — |
-| `src/services/event.service.ts` | 100 | 100 | 87.5 | 100 | — |
-| `src/services/loginThrottle.ts` | 100 | 100 | 100 | 100 | — |
-| `src/services/securityProviders.ts` | 100 | 100 | 100 | 100 | — |
-| `src/utils/validation.ts` | 92.95 | 81.25 | 100 | 92.95 | 55–56, 61–62, 81 |
-| `src/validation/schemas.ts` | 93.75 | 92.04 | 100 | 93.75 | 133–134, 142–147 |
+| `src/repositories/` (all 3 repos) | 98.58 | 93 | 100 | 98.58 | `booking` `96.81%`, `event` `100%`, `user` `100%` |
+| `src/routes/*.ts` (all 4 routers) | 100 | 100 | 100 | 100 | — |
+| `src/services/` (all 5 services) | 98.48 | 92.39 | 94.59 | 98.48 | `auth`, `loginThrottle`, `securityProviders` `100%`; `event` `98.9%`; `booking` `94.73%` |
+| `src/types/index.ts` | 100 | 100 | 100 | 100 | — |
+| `src/utils/` (`ticketCode`, `validation`) | 94.04 | 82.85 | 100 | 94.04 | `ticketCode` `100%`, `validation` `92.95%` |
+| `src/validation/schemas.ts` | 87.91 | 88.41 | 100 | 87.91 | Defensive union/edge branches |
 
 ### Uncovered Branch Analysis (Services & Controllers)
-- `src/services/auth.service.ts` (line 42) & default `clock = () => new Date()` arrow fallbacks in `BookingService` / `EventService`: `container.ts` always supplies `clock`, so default constructor arrows only serve direct standalone instantiations.
-- `src/controllers/booking.controller.ts` (lines 56–57): `catch (err) { next(err); }` in `myBookings` is a defensive error forwarder only reachable if the underlying SQLite connection fails unexpectedly.
-- `src/controllers/controllerUtils.ts` (lines 7–8, 15): `!req.user` guard is unreachable behind `authenticate` middleware (which throws `401` first), and the non-object fallback in `toBodyRecord` is unreachable when `express.json()` parses valid JSON objects or rejects malformed JSON.
+- Default `clock = () => new Date()` arrow fallbacks in services: `container.ts` always supplies `clock`, so default constructor arrows only serve direct standalone instantiations.
+- `src/controllers/booking.controller.ts` (`lines 57–58`) & `src/controllers/event.controller.ts` (`lines 52–53`): `catch (err) { next(err); }` forwarders are only reachable if the underlying SQLite connection fails mid-query.
+- `src/controllers/controllerUtils.ts` (`lines 7–8, 15`): `!req.user` guard is unreachable behind `authenticate` middleware (which throws `401` first), and the non-object fallback in `toBodyRecord` is unreachable when `express.json()` parses valid JSON objects or rejects malformed JSON.
 
-### Frontend Coverage Per File (`v8`)
+### Frontend Coverage Per Area (`v8`)
 
-| File | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s |
-| :--- | ---: | ---: | ---: | ---: | :--- |
-| **All files** | **86.6** | **75.49** | **68.04** | **86.6** | |
-| `src/App.tsx` | 58.62 | 55.88 | 15.38 | 58.62 | 50, 286, 327–333 |
-| `src/api/client.ts` | 68.94 | 56.41 | 68.75 | 68.94 | 96–201, 204–212 |
-| `src/components/AdminPanel.tsx` | 94.46 | 84.84 | 78.94 | 94.46 | 351–354, 362–367 |
-| `src/components/AuthPage.tsx` | 94.38 | 86.95 | 85.71 | 94.38 | 37–39, 83–85, 210 |
-| `src/components/BookingModal.tsx` | 91.42 | 57.14 | 66.66 | 91.42 | 39–41, 48, 86–91 |
-| `src/components/ConfirmDialog.tsx` | 97.18 | 66.66 | 100 | 97.18 | 47, 84 |
-| `src/components/EventCard.tsx` | 100 | 100 | 100 | 100 | — |
-| `src/components/EventFilters.tsx` | 93.95 | 100 | 40 | 93.95 | 33–41 |
-| `src/components/EventsDashboard.tsx` | 100 | 100 | 100 | 100 | — |
-| `src/components/MyBookingsPage.tsx` | 100 | 95.83 | 100 | 100 | 24 |
-| `src/components/Navbar.tsx` | 89.74 | 83.33 | 66.66 | 89.74 | 90–98 |
-| `src/hooks/useFocusTrap.ts` | 84.61 | 60 | 100 | 84.61 | 35–38, 48–51 |
-| `src/utils/format.ts` | 92.85 | 61.53 | 100 | 92.85 | 39, 41, 45 |
+| File / Module | % Stmts | % Branch | % Funcs | % Lines |
+| :--- | ---: | ---: | ---: | ---: |
+| **All files** | **87.85** | **80.43** | **74.29** | **87.85** |
+| `src/App.tsx` | 65.97 | 67.53 | 40.62 | 65.97 |
+| `src/api/client.ts` | 70.40 | 52.63 | 68.18 | 70.40 |
+| `src/components/` (25 components combined) | 92.00 | 86.21 | 79.50 | 92.00 |
+| — Core UI (`Navbar`, `EventCard`, `EventDetailPage`, `MyBookingsPage`, `EventsDashboard`, `AuthPage`) | 95.30–100 | 86.81–100 | — | 95.30–100 |
+| — Feature UI (`PriceTag`, `UrgencyBadge`, `AnimatedPrice`, `CategoryTiles`, `TrustStrip`, `FilterSidebar`, `PassHarborLogo`) | 97.61–100 | 88.88–100 | — | 97.61–100 |
+| — Admin & Tickets (`AdminPanel`, `VerifyTicketsPage`, `TicketViewPage`, `BookingModal`, `ConfirmDialog`) | 78.51–93.67 | 66.66–83.87 | — | 78.51–93.67 |
+| `src/hooks/` (`useFocusTrap`, `useTheme`) | 88.57 | 66.66 | 100 | 88.57 |
+| `src/utils/` (`format`, `searchQuery`, `authRedirect`, `nominatim`) | 84.72 | 67.39 | 75 | 84.72 |
 
 ---
 
