@@ -56,7 +56,7 @@ flowchart LR
 
 ## Entity-Relationship Diagram
 
-Schema defined in [`backend/src/db/migrations.ts`](backend/src/db/migrations.ts) (`001_initial_schema`, `002_search_indexes_and_event_code_normalization`, `003_event_details_performers_and_location`):
+Schema defined in [`backend/src/db/migrations.ts`](backend/src/db/migrations.ts) (`001_initial_schema`, `002_search_indexes_and_event_code_normalization`, `003_event_details_performers_and_location`, `004_pricing_and_price_history`):
 
 ```mermaid
 erDiagram
@@ -77,6 +77,7 @@ erDiagram
     TEXT category "NOT NULL (indexed)"
     TEXT date_time "UTC ISO-8601 (indexed)"
     REAL ticket_price "CHECK >= 0 (indexed)"
+    REAL original_price "nullable, CHECK > ticket_price"
     INTEGER seats_available "CHECK >= 0"
     TEXT description "nullable, <= 2000 chars"
     TEXT address "nullable"
@@ -104,6 +105,15 @@ erDiagram
     TEXT status "confirmed | cancelled (CHECK)"
   }
 
+  PRICE_HISTORY {
+    TEXT id PK
+    TEXT event_id FK "REFERENCES events(id) ON DELETE CASCADE"
+    REAL old_price "CHECK >= 0"
+    REAL new_price "CHECK >= 0"
+    TEXT changed_at "UTC ISO-8601"
+    TEXT changed_by "admin user id"
+  }
+
   SCHEMA_MIGRATIONS {
     TEXT id PK
     TEXT applied_at "UTC ISO-8601"
@@ -112,6 +122,7 @@ erDiagram
   USERS ||--o{ BOOKINGS : "places"
   EVENTS ||--o{ BOOKINGS : "allocates seats for"
   EVENTS ||--o{ EVENT_PERFORMERS : "features"
+  EVENTS ||--o{ PRICE_HISTORY : "logs price changes for"
 ```
 
 ---
@@ -130,6 +141,8 @@ erDiagram
 | **Owner-Only Pre-Start Cancel & No Double-Cancel** | `BookingRepository.cancelBookingAtomic` (`user_id`, `dateTime > now`, `WHERE status = 'confirmed'`) | [`backend/tests/bookings.test.ts`](backend/tests/bookings.test.ts) | `cancels a booking for its owner, returns seats, and blocks cancelling twice`; `prevents another user (even admin) from cancelling someone else booking (403)`; `prevents cancelling a booking after the event has already started`; `restores seats only once under parallel double-cancel requests` |
 | **Upcoming Listing, Search, Pagination & Sorting** | `EventService` + `EventRepository` parameterized queries & indexes | [`backend/tests/events.test.ts`](backend/tests/events.test.ts) | `returns only upcoming events sorted chronologically by dateTime`; `supports pagination, sorting, and total count on GET /api/events`; `filters by name, venue, and category`; `filters by price range and date range`; `paginates and sorts search results with filtered total count`; `supports date-only YYYY-MM-DD search bounds covering the full UTC day` |
 | **Error Envelope, Rate Limit, Lockout & OpenAPI** | `errorHandler`, `helmet`, `cors`, `express-rate-limit`, `LoginThrottle`, `spec.ts` + `routeIntrospector.ts` | [`backend/tests/security.test.ts`](backend/tests/security.test.ts), [`backend/tests/openapi.test.ts`](backend/tests/openapi.test.ts), [`frontend/tests/apiClient.test.ts`](frontend/tests/apiClient.test.ts) | `sets Helmet security headers and strips X-Powered-By`; `allows configured CORS origins and blocks unauthorized origins`; `returns 429 RATE_LIMIT_EXCEEDED after exceeding auth request threshold`; `locks account after repeated failed logins and unlocks after lockout duration via injectable clock`; `fails drift detection if a route exists in the Express router but not in the OpenAPI spec`; `maps INSUFFICIENT_SEATS... cleanly` |
+| **Price Changes, Discount Guard & Price History** | `EventService` (`markAsDiscount` only lowers `original_price`), SQLite `trg_events_original_price_*` (`original_price > ticket_price`), atomic `price_history` write + `409 PRICE_CHANGED` guard (`BookingRepository`), admin-only `GET /api/events/:id/price-history` | [`backend/tests/pricingAndUrgency.test.ts`](backend/tests/pricingAndUrgency.test.ts), [`frontend/tests/PricingAndUrgency.test.tsx`](frontend/tests/PricingAndUrgency.test.tsx) | `supports price decrease with markAsDiscount=true, clears originalPrice when false or increased...`; `enforces original_price > ticket_price at the SQLite DB level even when service is bypassed`; `records price_history on every price change in one atomic transaction, rolls back on failure, restricts history route to admins, and preserves old bookings`; `rejects booking with 409 PRICE_CHANGED and leaves seats intact when expectedPrice is stale`; RTL `PriceTag`, `PRICE_CHANGED`, & admin discount preview tests |
+| **Server-Side Urgency Thresholds (`URGENCY_THRESHOLDS`)** | `backend/src/config/urgency.ts` (`sold_out`: 0 seats; `almost_gone`: `<= 5` seats OR `<= 10%` capacity; `selling_fast`: `>= 70%` sold OR `>= 10` confirmed in last 24h; `filling_up`: `>= 40%` sold; `startsInLabel` `<= 7` days via injectable `Clock`; cancelled & `> 24h` bookings excluded) | [`backend/tests/pricingAndUrgency.test.ts`](backend/tests/pricingAndUrgency.test.ts), [`frontend/tests/PricingAndUrgency.test.tsx`](frontend/tests/PricingAndUrgency.test.tsx) | `exposes tunable urgency constants and computes sold_out, almost_gone, selling_fast, filling_up, none boundaries accurately`; `lowers urgency level when add-seats increases capacity and computes startsInLabel within 7 days`; RTL `UrgencyBadge` & `EventCard` progress bar / `>= 3` 24h threshold tests |
 | **Frontend Workflows, Stepper, Accessibility & E2E** | React SPA components, `useFocusTrap`, `ConfirmDialog`, optimistic rollback | [`frontend/tests/*.test.tsx`](frontend/tests/), [`e2e/booking-flow.spec.ts`](e2e/booking-flow.spec.ts) | `displays events, disables Book button with explicit tooltip reasons, and passes axe audit`; `renders ticket stepper with min/max bounds, traps focus in modal, and submits chosen count`; `requires confirm dialog before cancelling upcoming confirmed booking and passes axe audit`; `renders semantic landmarks, aria-current nav, and rolls back optimistic cancel on API failure`; Playwright `full lifecycle...` |
 
 ---
@@ -200,9 +213,10 @@ When the backend is running locally, interactive API documentation is generated 
 | Auth | `POST /api/auth/register`, `POST /api/auth/login` | Public (rate-limited) | Login protected by `LoginThrottle` lockout |
 | Auth | `GET /api/auth/me` | Authenticated | Returns current user profile |
 | Auth | `POST /api/auth/admins` | Admin | Provision additional administrator credentials |
-| Events | `GET /api/events`, `GET /api/events/search`, `GET /api/events/:id` | Authenticated | Returns `description`, `address`, `latitude`, `longitude`, & ordered `performers[]`; `?name=` matches event or performer names |
-| Events | `POST /api/events`, `PUT /api/events/:id`, `DELETE /api/events/:id` | Admin | Enforces normalized `eventCode`, performer & coordinate rules; `PUT` replaces performers atomically in one transaction |
-| Bookings | `POST /api/events/:id/book` | Authenticated | Atomic reservation with conditional seat decrement |
+| Events | `GET /api/events`, `GET /api/events/search`, `GET /api/events/:id` | Authenticated | Returns `price`, `originalPrice`, `discountPercent`, `urgency`, `startsInLabel`, `address`, `latitude`, `longitude`, & `performers[]`; `?name=` matches event or performer names |
+| Events | `GET /api/events/:id/price-history` | Admin | Audit log of price changes ordered newest first |
+| Events | `POST /api/events`, `PUT /api/events/:id`, `DELETE /api/events/:id` | Admin | Enforces normalized `eventCode`, performer & coordinate rules, `markAsDiscount` + atomic `price_history` |
+| Bookings | `POST /api/events/:id/book` | Authenticated | Atomic reservation (`expectedPrice` guard -> `409 PRICE_CHANGED`) |
 | Bookings | `POST /api/events/:id/add-seats` | Admin | Atomic seat inventory increment |
 | Bookings | `GET /api/bookings/me`, `POST /api/bookings/:id/cancel` | Authenticated (Owner) | Pre-start owner-only cancellation |
 
