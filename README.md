@@ -181,17 +181,25 @@ cp frontend/.env.example frontend/.env
 - **[`backend/.env.example`](backend/.env.example)**:
   ```env
   PORT=4000
+  NODE_ENV=development
+  # Required in production (backend fails fast if omitted when NODE_ENV=production)
   JWT_SECRET=replace-with-a-strong-random-secret
-  DATABASE_PATH=./data/event_booking.db
+  # SQLite file path (in Railway production, mount a volume at /data and set DB_PATH=/data/event_booking.db)
+  DB_PATH=./data/event_booking.db
   CORS_ORIGIN=http://localhost:5173
   AUTH_RATE_LIMIT_WINDOW_MS=900000
   AUTH_RATE_LIMIT_MAX=100
   MAX_LOGIN_ATTEMPTS=5
   LOGIN_LOCKOUT_MS=900000
+
+  # Bootstrap / create-admin credentials
+  ADMIN_NAME=PassHarbor Admin
+  ADMIN_EMAIL=admin@passharbor.com
+  ADMIN_PASSWORD=Admin@PassHarbor2027!
   ```
 - **[`frontend/.env.example`](frontend/.env.example)**:
   ```env
-  # Optional URL of the EventPulse Express backend proxied by Vite on /api
+  # Backend API base URL (leave unset in local Vite dev to use proxy; set to live backend URL on Vercel)
   VITE_API_URL=http://localhost:4000
   ```
 
@@ -201,6 +209,16 @@ npm run seed          # Optional: seeds initial admin/user accounts & upcoming e
 npm run dev:backend   # Terminal 1 -> Express API on http://localhost:4000
 npm run dev:frontend  # Terminal 2 -> React + Vite SPA on http://localhost:5173
 ```
+
+### 4. Admin Credentials & Access
+When seeded from the default `.env` / `.env.example` (or booted in production with the same environment variables), use these administrator credentials to sign in and access **Admin Console** and **Verify Tickets**:
+
+| Role | Email / ID | Password | Notes |
+| :--- | :--- | :--- | :--- |
+| **Admin** (`ADMIN_NAME`: `PassHarbor Admin`) | `admin@passharbor.com` | `Admin@PassHarbor2027!` | Configured via `ADMIN_EMAIL` & `ADMIN_PASSWORD` in `.env` |
+| **Standard User** | *(Register any email on `/register`)* | *(Your chosen password)* | Self-service signup via UI or `POST /api/auth/register` |
+
+- **Creating Additional Admins**: Sign in with the admin account above and open **Admin Console -> Administrators** in the UI (or call `POST /api/auth/admins`), or run `npm --prefix backend run create-admin` locally.
 
 ---
 
