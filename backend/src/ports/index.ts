@@ -6,6 +6,7 @@ import {
   EventEntity,
   EventSortField,
   PaginatedEventsResult,
+  PriceHistoryEntry,
   PublicUser,
   SortOrder,
   User,
@@ -38,9 +39,17 @@ export interface IUserRepository {
   toPublicUser(user: User): PublicUser;
 }
 
+export interface PriceChangeRecord {
+  oldPrice: number;
+  newPrice: number;
+  changedAt: string;
+  changedBy: string | null;
+}
+
 export interface IEventRepository {
   findById(id: string): EventEntity | null;
   findByEventCode(eventCode: string): EventEntity | null;
+  findPriceHistory(eventId: string): PriceHistoryEntry[];
   findAll(
     opts: { includePast: boolean; hideSoldOut?: boolean; nowIso: string },
     queryOpts?: EventQueryOptions
@@ -50,7 +59,10 @@ export interface IEventRepository {
     queryOpts?: EventQueryOptions
   ): PaginatedEventsResult;
   create(event: EventEntity): EventEntity;
-  update(event: EventEntity, opts?: { replacePerformers?: boolean }): EventEntity;
+  update(
+    event: EventEntity,
+    opts?: { replacePerformers?: boolean; priceChange?: PriceChangeRecord }
+  ): EventEntity;
   delete(id: string): boolean;
 }
 
@@ -61,6 +73,7 @@ export interface IBookingRepository {
     userId: string;
     eventId: string;
     tickets: number;
+    expectedPrice?: number;
     nowIso: string;
     nowMs: number;
   }): { booking: BookingEntity; event: EventEntity };

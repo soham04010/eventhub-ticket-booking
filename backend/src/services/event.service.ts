@@ -1,7 +1,8 @@
 import crypto from 'crypto';
+import { computeEventUrgency, computeStartsInLabel } from '../config/urgency';
 import { BadRequestError, ConflictError, NotFoundError } from '../errors/AppError';
-import { Clock, IEventRepository } from '../ports';
-import { EventEntity, PaginatedEventsResult } from '../types';
+import { Clock, IEventRepository, PriceChangeRecord } from '../ports';
+import { EventEntity, PaginatedEventsResult, PriceHistoryEntry } from '../types';
 import {
   CreateEventDto,
   PaginationDto,
@@ -71,6 +72,11 @@ export class EventService {
     return event;
   }
 
+  public getPriceHistory(eventId: string): PriceHistoryEntry[] {
+    this.getEventById(eventId);
+    return this.eventRepo.findPriceHistory(eventId);
+  }
+
   public createEvent(input: Record<string, unknown>): EventEntity {
     const dto: CreateEventDto = parseCreateEventInput(input);
 
@@ -82,10 +88,20 @@ export class EventService {
       );
     }
 
-    const now = this.clock().toISOString();
+    const nowDate = this.clock();
+    const now = nowDate.toISOString();
     return this.eventRepo.create({
       id: crypto.randomUUID(),
       ...dto,
+      price: dto.ticketPrice,
+      originalPrice: null,
+      discountPercent: null,
+      urgency: computeEventUrgency({
+        seatsLeft: dto.seatsAvailable,
+        confirmedTickets: 0,
+        bookedLast24h: 0,
+      }),
+      startsInLabel: computeStartsInLabel(dto.dateTime, nowDate),
       performers: dto.performers.map((p) => ({
         id: crypto.randomUUID(),
         name: p.name,
@@ -97,7 +113,11 @@ export class EventService {
     });
   }
 
-  public updateEvent(id: string, input: Record<string, unknown>): EventEntity {
+  public updateEvent(
+    id: string,
+    input: Record<string, unknown>,
+    changedByUserId: string | null = null
+  ): EventEntity {
     const existing = this.getEventById(id);
     const dto: UpdateEventDto = parseUpdateEventInput(input);
     const nextEventCode = dto.eventCode ?? existing.eventCode;
@@ -136,17 +156,56 @@ export class EventService {
       );
     }
 
+    const nextPrice = dto.ticketPrice ?? existing.ticketPrice;
+    const priceChanged = nextPrice !== existing.ticketPrice;
+    const nowIso = this.clock().toISOString();
+
+    let nextOriginalPrice: number | null;
+    if (priceChanged) {
+      nextOriginalPrice =
+        nextPrice < existing.ticketPrice && dto.markAsDiscount === true
+          ? existing.ticketPrice
+          : null;
+    } else if (dto.markAsDiscount === false) {
+      nextOriginalPrice = null;
+    } else {
+      nextOriginalPrice =
+        existing.originalPrice !== null && existing.originalPrice > nextPrice
+          ? existing.originalPrice
+          : null;
+    }
+
+    const priceChange: PriceChangeRecord | undefined = priceChanged
+      ? {
+          oldPrice: existing.ticketPrice,
+          newPrice: nextPrice,
+          changedAt: nowIso,
+          changedBy: changedByUserId,
+        }
+      : undefined;
+
+    const { markAsDiscount: _ignoredDiscount, ...restDto } = dto;
+    void _ignoredDiscount;
+
     const updated: EventEntity = {
       ...existing,
-      ...dto,
+      ...restDto,
+      ticketPrice: nextPrice,
+      price: nextPrice,
+      originalPrice: nextOriginalPrice,
+      discountPercent:
+        nextOriginalPrice !== null
+          ? Math.round(((nextOriginalPrice - nextPrice) / nextOriginalPrice) * 100)
+          : null,
       latitude: nextLatitude,
       longitude: nextLongitude,
       performers: nextPerformers,
       eventCode: nextEventCode,
-      updatedAt: this.clock().toISOString(),
+      updatedAt: nowIso,
     };
 
-    return this.eventRepo.update(updated, { replacePerformers });
+    this.eventRepo.update(updated, { replacePerformers, priceChange });
+    return this.getEventById(id);
   }
 
   public deleteEvent(id: string): void {

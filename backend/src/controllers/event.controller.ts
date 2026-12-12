@@ -1,4 +1,5 @@
 import { NextFunction, Request, Response } from 'express';
+import { AuthenticatedRequest } from '../middleware/auth.middleware';
 import {
   EventService,
   PaginationQuery,
@@ -37,6 +38,21 @@ export class EventController {
     }
   };
 
+  public priceHistory = (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): void => {
+    try {
+      const priceHistory = this.eventService.getPriceHistory(
+        requireRouteParam(req.params.id)
+      );
+      res.status(200).json({ priceHistory });
+    } catch (err) {
+      next(err);
+    }
+  };
+
   public create = (req: Request, res: Response, next: NextFunction): void => {
     try {
       const event = this.eventService.createEvent(toBodyRecord(req.body));
@@ -46,11 +62,16 @@ export class EventController {
     }
   };
 
-  public update = (req: Request, res: Response, next: NextFunction): void => {
+  public update = (
+    req: AuthenticatedRequest,
+    res: Response,
+    next: NextFunction
+  ): void => {
     try {
       const event = this.eventService.updateEvent(
         requireRouteParam(req.params.id),
-        toBodyRecord(req.body)
+        toBodyRecord(req.body),
+        req.user?.userId ?? null
       );
       res.status(200).json({ event });
     } catch (err) {

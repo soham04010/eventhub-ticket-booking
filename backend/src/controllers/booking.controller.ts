@@ -19,6 +19,7 @@ export class BookingController {
         userId,
         eventId: requireRouteParam(req.params.id),
         tickets: body.tickets,
+        expectedPrice: body.expectedPrice,
       });
       res.status(201).json(result);
     } catch (err) {

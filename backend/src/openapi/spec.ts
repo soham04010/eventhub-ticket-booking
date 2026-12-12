@@ -235,6 +235,33 @@ const OPERATION_METADATA: Record<string, OperationSpec> = {
       '404': { description: 'EVENT_NOT_FOUND', content: { 'application/json': { schema: errorRef } } },
     },
   },
+  'GET /api/events/{id}/price-history': {
+    tags: ['Events'],
+    summary: 'Get audit price history for an event (Admin only)',
+    security: [{ bearerAuth: [] }],
+    parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+    responses: {
+      '200': {
+        description: 'Chronological list of event price changes',
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              properties: {
+                priceHistory: {
+                  type: 'array',
+                  items: { $ref: '#/components/schemas/PriceHistoryEntry' },
+                },
+              },
+            },
+          },
+        },
+      },
+      '401': { description: 'UNAUTHORIZED', content: { 'application/json': { schema: errorRef } } },
+      '403': { description: 'ADMIN_REQUIRED', content: { 'application/json': { schema: errorRef } } },
+      '404': { description: 'EVENT_NOT_FOUND', content: { 'application/json': { schema: errorRef } } },
+    },
+  },
   'POST /api/events': {
     tags: ['Events'],
     summary: 'Create a new event (Admin only)',
@@ -293,7 +320,14 @@ const OPERATION_METADATA: Record<string, OperationSpec> = {
           schema: {
             type: 'object',
             required: ['tickets'],
-            properties: { tickets: { type: 'integer', minimum: 1, example: 2 } },
+            properties: {
+              tickets: { type: 'integer', minimum: 1, example: 2 },
+              expectedPrice: {
+                type: 'number',
+                minimum: 0,
+                description: 'Optional stale-price checkout guard; returns 409 PRICE_CHANGED if mismatched',
+              },
+            },
           },
         },
       },
@@ -303,6 +337,7 @@ const OPERATION_METADATA: Record<string, OperationSpec> = {
       '400': { description: 'VALIDATION_ERROR, INSUFFICIENT_SEATS, or EVENT_ALREADY_STARTED', content: { 'application/json': { schema: errorRef } } },
       '401': { description: 'UNAUTHORIZED', content: { 'application/json': { schema: errorRef } } },
       '404': { description: 'EVENT_NOT_FOUND', content: { 'application/json': { schema: errorRef } } },
+      '409': { description: 'PRICE_CHANGED', content: { 'application/json': { schema: errorRef } } },
     },
   },
   'POST /api/events/{id}/add-seats': {
@@ -455,6 +490,7 @@ export function generateOpenApiSpec(app: Express): Record<string, unknown> {
             category: { type: 'string' },
             dateTime: { type: 'string', format: 'date-time' },
             ticketPrice: { type: 'number', minimum: 0 },
+            markAsDiscount: { type: 'boolean', description: 'When decreasing price, retain prior price as crossed-out originalPrice' },
             seatsAvailable: { type: 'integer', minimum: 0 },
             description: { type: 'string', maxLength: 2000, nullable: true },
             address: { type: 'string', maxLength: 500, nullable: true },
@@ -467,6 +503,27 @@ export function generateOpenApiSpec(app: Express): Record<string, unknown> {
             },
           },
         },
+        EventUrgency: {
+          type: 'object',
+          properties: {
+            level: { type: 'string', enum: ['sold_out', 'almost_gone', 'selling_fast', 'filling_up', 'none'] },
+            label: { type: 'string', nullable: true },
+            seatsLeft: { type: 'integer', minimum: 0 },
+            soldPercent: { type: 'integer', minimum: 0, maximum: 100 },
+            bookedLast24h: { type: 'integer', minimum: 0 },
+          },
+        },
+        PriceHistoryEntry: {
+          type: 'object',
+          properties: {
+            id: { type: 'string' },
+            eventId: { type: 'string' },
+            oldPrice: { type: 'number' },
+            newPrice: { type: 'number' },
+            changedAt: { type: 'string', format: 'date-time' },
+            changedBy: { type: 'string', nullable: true },
+          },
+        },
         Event: {
           allOf: [
             { $ref: '#/components/schemas/EventInput' },
@@ -474,6 +531,11 @@ export function generateOpenApiSpec(app: Express): Record<string, unknown> {
               type: 'object',
               properties: {
                 id: { type: 'string' },
+                price: { type: 'number', minimum: 0 },
+                originalPrice: { type: 'number', nullable: true },
+                discountPercent: { type: 'integer', nullable: true },
+                urgency: { $ref: '#/components/schemas/EventUrgency' },
+                startsInLabel: { type: 'string', nullable: true },
                 performers: {
                   type: 'array',
                   items: { $ref: '#/components/schemas/Performer' },

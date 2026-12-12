@@ -59,7 +59,9 @@ export interface CreateEventDto {
   performers: PerformerInputDto[];
 }
 
-export type UpdateEventDto = Partial<CreateEventDto>;
+export type UpdateEventDto = Partial<CreateEventDto> & {
+  markAsDiscount?: boolean;
+};
 
 export interface PaginationDto {
   page: number;
@@ -334,8 +336,23 @@ export function parseUpdateEventInput(
   if (input.performers !== undefined) {
     dto.performers = parsePerformersInput(input.performers);
   }
+  if (input.markAsDiscount !== undefined) {
+    if (typeof input.markAsDiscount !== 'boolean') {
+      throw new BadRequestError(
+        'markAsDiscount must be a boolean',
+        'VALIDATION_ERROR',
+        { field: 'markAsDiscount' }
+      );
+    }
+    dto.markAsDiscount = input.markAsDiscount;
+  }
 
   return dto;
+}
+
+export function parseExpectedPrice(raw: unknown): number | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  return requireNonNegativeNumber(raw, 'expectedPrice');
 }
 
 function parsePositiveIntQuery(

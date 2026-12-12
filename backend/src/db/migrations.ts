@@ -124,6 +124,51 @@ const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    id: '004_pricing_and_price_history',
+    up: (db) => {
+      const cols = db.prepare('PRAGMA table_info(events)').all() as Array<{ name: string }>;
+      const existingCols = new Set(cols.map((c) => c.name));
+
+      if (!existingCols.has('original_price')) {
+        db.exec(
+          'ALTER TABLE events ADD COLUMN original_price REAL CHECK(original_price IS NULL OR original_price >= 0)'
+        );
+      }
+
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS price_history (
+          id TEXT PRIMARY KEY,
+          event_id TEXT NOT NULL,
+          old_price REAL NOT NULL CHECK(old_price >= 0),
+          new_price REAL NOT NULL CHECK(new_price >= 0),
+          changed_at TEXT NOT NULL,
+          changed_by TEXT,
+          FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_price_history_event_changed
+          ON price_history(event_id, changed_at DESC);
+
+        CREATE INDEX IF NOT EXISTS idx_bookings_event_status_booked
+          ON bookings(event_id, status, booked_at);
+
+        CREATE TRIGGER IF NOT EXISTS trg_events_original_price_insert
+        BEFORE INSERT ON events
+        WHEN NEW.original_price IS NOT NULL AND NEW.original_price <= NEW.ticket_price
+        BEGIN
+          SELECT RAISE(ABORT, 'CHECK constraint failed: original_price must be strictly greater than ticket_price');
+        END;
+
+        CREATE TRIGGER IF NOT EXISTS trg_events_original_price_update
+        BEFORE UPDATE ON events
+        WHEN NEW.original_price IS NOT NULL AND NEW.original_price <= NEW.ticket_price
+        BEGIN
+          SELECT RAISE(ABORT, 'CHECK constraint failed: original_price must be strictly greater than ticket_price');
+        END;
+      `);
+    },
+  },
 ];
 
 /**

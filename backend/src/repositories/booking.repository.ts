@@ -1,6 +1,7 @@
 import Database from 'better-sqlite3';
 import {
   BadRequestError,
+  ConflictError,
   ForbiddenError,
   NotFoundError,
 } from '../errors/AppError';
@@ -47,6 +48,7 @@ export class BookingRepository implements IBookingRepository {
       userId: row.user_id,
       eventId: row.event_id,
       tickets: row.tickets,
+      unitPrice: Number((row.total_price / row.tickets).toFixed(2)),
       totalPrice: row.total_price,
       bookedAt: row.booked_at,
       status: row.status,
@@ -109,6 +111,7 @@ export class BookingRepository implements IBookingRepository {
     userId: string;
     eventId: string;
     tickets: number;
+    expectedPrice?: number;
     nowIso: string;
     nowMs: number;
   }): { booking: BookingEntity; event: EventEntity } {
@@ -126,6 +129,21 @@ export class BookingRepository implements IBookingRepository {
         params.nowMs,
         'Cannot book tickets for an event that has already started or passed'
       );
+
+      if (
+        params.expectedPrice !== undefined &&
+        Math.abs(params.expectedPrice - event.ticketPrice) > 1e-6
+      ) {
+        throw new ConflictError(
+          `Ticket price has changed to ${event.ticketPrice}`,
+          'PRICE_CHANGED',
+          {
+            eventId: event.id,
+            expectedPrice: params.expectedPrice,
+            currentPrice: event.ticketPrice,
+          }
+        );
+      }
 
       const updateResult = this.db
         .prepare(
@@ -153,6 +171,7 @@ export class BookingRepository implements IBookingRepository {
         userId: params.userId,
         eventId: params.eventId,
         tickets: params.tickets,
+        unitPrice: event.ticketPrice,
         totalPrice,
         bookedAt: params.nowIso,
         status: 'confirmed',

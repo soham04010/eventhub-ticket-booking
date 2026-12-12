@@ -14,6 +14,7 @@ export function createEventRouter(
 
   router.get('/', controller.list);
   router.get('/search', controller.search);
+  router.get('/:id/price-history', requireAdmin, controller.priceHistory);
   router.get('/:id', controller.getById);
   router.post('/', requireAdmin, controller.create);
   router.put('/:id', requireAdmin, controller.update);

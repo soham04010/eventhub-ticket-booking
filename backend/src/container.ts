@@ -53,7 +53,7 @@ export function createContainer(options: ContainerOptions): AppContainer {
   const clock: Clock = options.clock ?? (() => new Date());
 
   const userRepo = options.userRepo ?? new UserRepository(options.db);
-  const eventRepo = options.eventRepo ?? new EventRepository(options.db);
+  const eventRepo = options.eventRepo ?? new EventRepository(options.db, clock);
   const bookingRepo =
     options.bookingRepo ?? new BookingRepository(options.db, eventRepo);
 

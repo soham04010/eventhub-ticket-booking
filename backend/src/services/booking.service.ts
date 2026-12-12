@@ -1,7 +1,11 @@
 import crypto from 'crypto';
 import { Clock, IBookingRepository } from '../ports';
 import { BookingEntity, BookingWithEvent, EventEntity } from '../types';
-import { parseSeatAddition, parseTicketCount } from '../validation/schemas';
+import {
+  parseExpectedPrice,
+  parseSeatAddition,
+  parseTicketCount,
+} from '../validation/schemas';
 
 export class BookingService {
   constructor(
@@ -13,14 +17,17 @@ export class BookingService {
     userId: string;
     eventId: string;
     tickets: unknown;
+    expectedPrice?: unknown;
   }): { booking: BookingEntity; event: EventEntity } {
     const ticketCount = parseTicketCount(params.tickets);
+    const expectedPrice = parseExpectedPrice(params.expectedPrice);
     const now = this.clock();
     return this.bookingRepo.createBookingAtomic({
       bookingId: crypto.randomUUID(),
       userId: params.userId,
       eventId: params.eventId,
       tickets: ticketCount,
+      expectedPrice,
       nowIso: now.toISOString(),
       nowMs: now.getTime(),
     });
