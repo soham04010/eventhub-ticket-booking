@@ -1,10 +1,11 @@
 # EventPulse — Event Ticket Booking System
 
-[![CI](https://github.com/OWNER/REPO/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/REPO/actions/workflows/ci.yml)
+[![CI](https://github.com/soham04010/eventhub-ticket-booking/actions/workflows/ci.yml/badge.svg)](https://github.com/soham04010/eventhub-ticket-booking/actions/workflows/ci.yml)
 
 **EventPulse** is a full-stack Event Ticket Booking System engineered with **Test-Driven Development (TDD)**, clean layered architecture (`routes -> controllers -> services -> ports -> repositories`), and persistent **SQLite** ACID transactions. Users can browse upcoming events, filter across multiple criteria with pagination and sorting, book tickets atomically without overselling, and cancel bookings prior to event start; administrators manage event inventory and seat capacity through protected endpoints and a role-gated Admin Console.
 
-*(Replace `OWNER/REPO` in the CI badge URL above with your GitHub `<username>/<repo>` when publishing.)*
+- **Repository**: [https://github.com/soham04010/eventhub-ticket-booking](https://github.com/soham04010/eventhub-ticket-booking) (`git clone https://github.com/soham04010/eventhub-ticket-booking.git`)
+- **Author**: [@soham04010](https://github.com/soham04010)
 
 ---
 
@@ -156,8 +157,10 @@ erDiagram
 - **Node.js** v20+ (verified on v24.11.1; CI runs Node 22)
 - **npm** v10+
 
-### 1. Install Dependencies
+### 1. Clone & Install Dependencies
 ```bash
+git clone https://github.com/soham04010/eventhub-ticket-booking.git
+cd eventhub-ticket-booking
 npm run install:all
 ```
 
