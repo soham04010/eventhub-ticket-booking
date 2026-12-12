@@ -24,11 +24,13 @@ import {
   BcryptPasswordHasher,
   JwtTokenService,
 } from './services/securityProviders';
+import { TicketCodeGenerator } from './utils/ticketCode';
 
 export interface ContainerOptions {
   db: Database.Database;
   jwtSecret: string;
   clock?: Clock;
+  ticketCodeGenerator?: TicketCodeGenerator;
   maxLoginAttempts?: number;
   loginLockoutMs?: number;
   userRepo?: IUserRepository;
@@ -55,7 +57,8 @@ export function createContainer(options: ContainerOptions): AppContainer {
   const userRepo = options.userRepo ?? new UserRepository(options.db);
   const eventRepo = options.eventRepo ?? new EventRepository(options.db, clock);
   const bookingRepo =
-    options.bookingRepo ?? new BookingRepository(options.db, eventRepo);
+    options.bookingRepo ??
+    new BookingRepository(options.db, eventRepo, options.ticketCodeGenerator);
 
   const passwordHasher = options.passwordHasher ?? new BcryptPasswordHasher();
   const tokenService = options.tokenService ?? new JwtTokenService(options.jwtSecret);

@@ -317,19 +317,21 @@ describe('Pricing, Discounts, Price History, Urgency & Migration 004', () => {
         );
 
       for (const b of opts.bookings ?? []) {
+        const bkId = crypto.randomUUID();
         ctx.db
           .prepare(
-            `INSERT INTO bookings (id, user_id, event_id, tickets, total_price, booked_at, status)
-             VALUES (?, ?, ?, ?, ?, ?, ?)`
+            `INSERT INTO bookings (id, user_id, event_id, tickets, total_price, booked_at, status, ticket_code)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
           )
           .run(
-            crypto.randomUUID(),
+            bkId,
             userId,
             eventId,
             b.tickets,
             b.tickets * 100,
             isoFromNow(-b.hoursAgo),
-            b.status
+            b.status,
+            `EVT-${bkId.slice(0, 4).toUpperCase()}-${bkId.slice(4, 8).toUpperCase()}`
           );
       }
       return eventId;

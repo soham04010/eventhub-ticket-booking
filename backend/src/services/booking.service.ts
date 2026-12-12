@@ -1,6 +1,12 @@
 import crypto from 'crypto';
+import { ForbiddenError, NotFoundError } from '../errors/AppError';
 import { Clock, IBookingRepository } from '../ports';
-import { BookingEntity, BookingWithEvent, EventEntity } from '../types';
+import {
+  BookingEntity,
+  BookingWithEvent,
+  EventEntity,
+  TicketVerificationResult,
+} from '../types';
 import {
   parseExpectedPrice,
   parseSeatAddition,
@@ -44,6 +50,40 @@ export class BookingService {
 
   public getUserBookings(userId: string): BookingWithEvent[] {
     return this.bookingRepo.findByUserId(userId);
+  }
+
+  public getBookingById(bookingId: string, userId: string): BookingWithEvent {
+    const booking = this.bookingRepo.findById(bookingId);
+    if (!booking) {
+      throw new NotFoundError('Booking not found', 'BOOKING_NOT_FOUND', {
+        bookingId,
+      });
+    }
+    if (booking.userId !== userId) {
+      throw new ForbiddenError(
+        'Only the booking owner can view this ticket',
+        'BOOKING_FORBIDDEN',
+        { bookingId }
+      );
+    }
+    return booking;
+  }
+
+  public verifyTicket(ticketCode: string): TicketVerificationResult {
+    const result = this.bookingRepo.findByTicketCode(ticketCode);
+    if (!result) {
+      throw new NotFoundError('Ticket not found', 'TICKET_NOT_FOUND', {
+        ticketCode: ticketCode.trim().toUpperCase(),
+      });
+    }
+    return result;
+  }
+
+  public checkInTicket(ticketCode: string): TicketVerificationResult {
+    return this.bookingRepo.checkInByTicketCodeAtomic(
+      ticketCode,
+      this.clock().toISOString()
+    );
   }
 
   public cancelBooking(params: {

@@ -58,6 +58,53 @@ export class BookingController {
     }
   };
 
+  public getById = (
+    req: AuthenticatedRequest,
+    res: Response,
+    next: NextFunction
+  ): void => {
+    try {
+      const { userId } = requireAuthenticatedUser(req);
+      const booking = this.bookingService.getBookingById(
+        requireRouteParam(req.params.id),
+        userId
+      );
+      res.status(200).json({ booking });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public verifyTicket = (
+    req: AuthenticatedRequest,
+    res: Response,
+    next: NextFunction
+  ): void => {
+    try {
+      const ticket = this.bookingService.verifyTicket(
+        requireRouteParam(req.params.code, 'code')
+      );
+      res.status(200).json({ ticket });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public checkInTicket = (
+    req: AuthenticatedRequest,
+    res: Response,
+    next: NextFunction
+  ): void => {
+    try {
+      const ticket = this.bookingService.checkInTicket(
+        requireRouteParam(req.params.code, 'code')
+      );
+      res.status(200).json({ ticket });
+    } catch (err) {
+      next(err);
+    }
+  };
+
   public cancel = (
     req: AuthenticatedRequest,
     res: Response,

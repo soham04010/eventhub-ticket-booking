@@ -151,25 +151,25 @@ describe('Database Migrations & Low-Level Constraints', () => {
     expect(() =>
       db
         .prepare(
-          `INSERT INTO bookings (id, user_id, event_id, tickets, total_price, booked_at, status)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`
+          `INSERT INTO bookings (id, user_id, event_id, tickets, total_price, booked_at, status, ticket_code)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
         )
-        .run(bookingId, userId, eventId, 1, 25, now, 'pending')
+        .run(bookingId, userId, eventId, 1, 25, now, 'pending', 'EVT-CHK1-CHK1')
     ).toThrow(/CHECK constraint failed/i);
 
     expect(() =>
       db
         .prepare(
-          `INSERT INTO bookings (id, user_id, event_id, tickets, total_price, booked_at, status)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`
+          `INSERT INTO bookings (id, user_id, event_id, tickets, total_price, booked_at, status, ticket_code)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
         )
-        .run(bookingId, userId, eventId, 0, 0, now, 'confirmed')
+        .run(bookingId, userId, eventId, 0, 0, now, 'confirmed', 'EVT-CHK2-CHK2')
     ).toThrow(/CHECK constraint failed/i);
 
     db.prepare(
-      `INSERT INTO bookings (id, user_id, event_id, tickets, total_price, booked_at, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
-    ).run(bookingId, userId, eventId, 1, 25, now, 'confirmed');
+      `INSERT INTO bookings (id, user_id, event_id, tickets, total_price, booked_at, status, ticket_code)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(bookingId, userId, eventId, 1, 25, now, 'confirmed', 'EVT-CHK3-CHK3');
 
     expect(() =>
       db.prepare('UPDATE bookings SET status = ? WHERE id = ?').run('refunded', bookingId)

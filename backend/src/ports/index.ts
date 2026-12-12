@@ -9,6 +9,7 @@ import {
   PriceHistoryEntry,
   PublicUser,
   SortOrder,
+  TicketVerificationResult,
   User,
 } from '../types';
 
@@ -68,6 +69,12 @@ export interface IEventRepository {
 
 export interface IBookingRepository {
   findByUserId(userId: string): BookingWithEvent[];
+  findById(bookingId: string): BookingWithEvent | null;
+  findByTicketCode(ticketCode: string): TicketVerificationResult | null;
+  checkInByTicketCodeAtomic(
+    ticketCode: string,
+    nowIso: string
+  ): TicketVerificationResult;
   createBookingAtomic(params: {
     bookingId: string;
     userId: string;

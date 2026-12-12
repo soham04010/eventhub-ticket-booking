@@ -101,6 +101,27 @@ export interface PaginatedEventsResult {
   pagination: PaginationMeta;
 }
 
+export type TicketVerificationState =
+  | 'VALID'
+  | 'CANCELLED'
+  | 'ALREADY_CHECKED_IN';
+
+export interface TicketVerificationResult {
+  ticketCode: string;
+  bookingId: string;
+  status: BookingStatus;
+  verificationState: TicketVerificationState;
+  checkedInAt: string | null;
+  tickets: number;
+  holderName: string;
+  eventId: string;
+  eventCode: string;
+  eventName: string;
+  eventVenue: string;
+  eventAddress: string | null;
+  eventDateTime: string;
+}
+
 export interface BookingEntity {
   id: string;
   userId: string;
@@ -110,6 +131,9 @@ export interface BookingEntity {
   totalPrice: number;
   bookedAt: string;
   status: BookingStatus;
+  ticketCode: string;
+  checkedInAt: string | null;
+  holderName?: string | null;
 }
 
 export interface BookingWithEvent extends BookingEntity {
@@ -118,6 +142,7 @@ export interface BookingWithEvent extends BookingEntity {
     eventCode: string;
     name: string;
     venue: string;
+    address?: string | null;
     category: string;
     dateTime: string;
     ticketPrice: number;

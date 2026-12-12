@@ -370,8 +370,20 @@ const OPERATION_METADATA: Record<string, OperationSpec> = {
     summary: 'List bookings belonging to the authenticated user',
     security: [{ bearerAuth: [] }],
     responses: {
-      '200': { description: 'List of user bookings with event details' },
+      '200': { description: 'List of user bookings with event and ticketCode details' },
       '401': { description: 'UNAUTHORIZED', content: { 'application/json': { schema: errorRef } } },
+    },
+  },
+  'GET /api/bookings/{id}': {
+    tags: ['Bookings'],
+    summary: 'Get a single booking and digital ticket owned by the authenticated user',
+    security: [{ bearerAuth: [] }],
+    parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+    responses: {
+      '200': { description: 'Full booking and ticket details including ticketCode' },
+      '401': { description: 'UNAUTHORIZED', content: { 'application/json': { schema: errorRef } } },
+      '403': { description: 'BOOKING_FORBIDDEN', content: { 'application/json': { schema: errorRef } } },
+      '404': { description: 'BOOKING_NOT_FOUND', content: { 'application/json': { schema: errorRef } } },
     },
   },
   'POST /api/bookings/{id}/cancel': {
@@ -385,6 +397,34 @@ const OPERATION_METADATA: Record<string, OperationSpec> = {
       '401': { description: 'UNAUTHORIZED', content: { 'application/json': { schema: errorRef } } },
       '403': { description: 'BOOKING_FORBIDDEN', content: { 'application/json': { schema: errorRef } } },
       '404': { description: 'BOOKING_NOT_FOUND', content: { 'application/json': { schema: errorRef } } },
+      '409': { description: 'TICKET_ALREADY_CHECKED_IN', content: { 'application/json': { schema: errorRef } } },
+    },
+  },
+  'GET /api/tickets/{code}': {
+    tags: ['Tickets'],
+    summary: 'Look up and verify a booking summary by unique ticket code (Admin only)',
+    security: [{ bearerAuth: [] }],
+    parameters: [{ name: 'code', in: 'path', required: true, schema: { type: 'string', example: 'EVT-ABCD-2345' } }],
+    responses: {
+      '200': { description: 'Ticket verification status (VALID, CANCELLED, ALREADY_CHECKED_IN) and booking summary' },
+      '401': { description: 'UNAUTHORIZED', content: { 'application/json': { schema: errorRef } } },
+      '403': { description: 'ADMIN_REQUIRED', content: { 'application/json': { schema: errorRef } } },
+      '404': { description: 'TICKET_NOT_FOUND', content: { 'application/json': { schema: errorRef } } },
+      '429': { description: 'RATE_LIMIT_EXCEEDED', content: { 'application/json': { schema: errorRef } } },
+    },
+  },
+  'POST /api/tickets/{code}/check-in': {
+    tags: ['Tickets'],
+    summary: 'Check in a confirmed ticket atomically (Admin only)',
+    security: [{ bearerAuth: [] }],
+    parameters: [{ name: 'code', in: 'path', required: true, schema: { type: 'string', example: 'EVT-ABCD-2345' } }],
+    responses: {
+      '200': { description: 'Ticket marked checked in cleanly' },
+      '401': { description: 'UNAUTHORIZED', content: { 'application/json': { schema: errorRef } } },
+      '403': { description: 'ADMIN_REQUIRED', content: { 'application/json': { schema: errorRef } } },
+      '404': { description: 'TICKET_NOT_FOUND', content: { 'application/json': { schema: errorRef } } },
+      '409': { description: 'TICKET_CANCELLED or ALREADY_CHECKED_IN', content: { 'application/json': { schema: errorRef } } },
+      '429': { description: 'RATE_LIMIT_EXCEEDED', content: { 'application/json': { schema: errorRef } } },
     },
   },
 };

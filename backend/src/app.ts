@@ -12,6 +12,7 @@ import { generateOpenApiSpec } from './openapi/spec';
 import { createAuthRouter } from './routes/auth.routes';
 import { createBookingRouter } from './routes/booking.routes';
 import { createEventRouter } from './routes/event.routes';
+import { createTicketRouter } from './routes/ticket.routes';
 import { Clock } from './types';
 
 export interface AppOptions extends Omit<ContainerOptions, 'db'> {
@@ -21,6 +22,8 @@ export interface AppOptions extends Omit<ContainerOptions, 'db'> {
   clock?: Clock;
   authRateLimitWindowMs?: number;
   authRateLimitMax?: number;
+  ticketRateLimitWindowMs?: number;
+  ticketRateLimitMax?: number;
 }
 
 function parseAllowedOrigins(corsOrigin?: string): Set<string> {
@@ -88,6 +91,22 @@ export function createApp(options: AppOptions): Express {
     },
   });
 
+  const ticketRateLimiter = rateLimit({
+    windowMs: options.ticketRateLimitWindowMs ?? 60 * 1000,
+    limit: options.ticketRateLimitMax ?? 120,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    handler: (_req, res) => {
+      res.status(429).json({
+        error: {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message: 'Too many ticket verification requests, please try again later',
+          details: null,
+        },
+      });
+    },
+  });
+
   app.use(
     '/api/auth',
     authRateLimiter,
@@ -98,6 +117,11 @@ export function createApp(options: AppOptions): Express {
     createEventRouter(eventController, bookingController, authenticate, requireAdmin)
   );
   app.use('/api/bookings', createBookingRouter(bookingController, authenticate));
+  app.use(
+    '/api/tickets',
+    ticketRateLimiter,
+    createTicketRouter(bookingController, authenticate, requireAdmin)
+  );
 
   app.get('/api/docs.json', (_req, res) => {
     res.status(200).json(generateOpenApiSpec(app));

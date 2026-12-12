@@ -9,9 +9,11 @@ import path from 'path';
 import { createApp } from '../../src/app';
 import { createDatabase } from '../../src/db/database';
 import { Clock, UserRole } from '../../src/types';
+import { TicketCodeGenerator } from '../../src/utils/ticketCode';
 
 export interface TestContextOptions {
   clock?: Clock;
+  ticketCodeGenerator?: TicketCodeGenerator;
   corsOrigin?: string;
   authRateLimitWindowMs?: number;
   authRateLimitMax?: number;
@@ -44,6 +46,7 @@ export function createTestContext(options?: TestContextOptions): TestContext {
     db,
     jwtSecret,
     clock: options?.clock,
+    ticketCodeGenerator: options?.ticketCodeGenerator,
     corsOrigin: options?.corsOrigin,
     authRateLimitWindowMs: options?.authRateLimitWindowMs,
     authRateLimitMax: options?.authRateLimitMax,

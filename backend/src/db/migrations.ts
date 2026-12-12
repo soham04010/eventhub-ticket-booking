@@ -1,5 +1,6 @@
 import Database from 'better-sqlite3';
 import { Clock } from '../types';
+import { generateTicketCode } from '../utils/ticketCode';
 
 export interface Migration {
   id: string;
@@ -165,6 +166,55 @@ const MIGRATIONS: Migration[] = [
         WHEN NEW.original_price IS NOT NULL AND NEW.original_price <= NEW.ticket_price
         BEGIN
           SELECT RAISE(ABORT, 'CHECK constraint failed: original_price must be strictly greater than ticket_price');
+        END;
+      `);
+    },
+  },
+  {
+    id: '005_booking_ticket_code_and_check_in',
+    up: (db) => {
+      const cols = db.prepare('PRAGMA table_info(bookings)').all() as Array<{ name: string }>;
+      const existingCols = new Set(cols.map((c) => c.name));
+
+      if (!existingCols.has('ticket_code')) {
+        db.exec('ALTER TABLE bookings ADD COLUMN ticket_code TEXT');
+      }
+      if (!existingCols.has('checked_in_at')) {
+        db.exec('ALTER TABLE bookings ADD COLUMN checked_in_at TEXT');
+      }
+
+      const existingCodeRows = db
+        .prepare('SELECT ticket_code FROM bookings WHERE ticket_code IS NOT NULL')
+        .all() as Array<{ ticket_code: string }>;
+      const usedCodes = new Set(
+        existingCodeRows.map((r) => r.ticket_code.trim().toUpperCase())
+      );
+
+      const rowsToBackfill = db
+        .prepare(
+          "SELECT id FROM bookings WHERE ticket_code IS NULL OR TRIM(ticket_code) = ''"
+        )
+        .all() as Array<{ id: string }>;
+
+      const updateStmt = db.prepare('UPDATE bookings SET ticket_code = ? WHERE id = ?');
+      for (const row of rowsToBackfill) {
+        let candidate = generateTicketCode();
+        while (usedCodes.has(candidate)) {
+          candidate = generateTicketCode();
+        }
+        usedCodes.add(candidate);
+        updateStmt.run(candidate, row.id);
+      }
+
+      db.exec(`
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_bookings_ticket_code
+          ON bookings(ticket_code COLLATE NOCASE);
+
+        CREATE TRIGGER IF NOT EXISTS trg_bookings_ticket_code_required
+        BEFORE INSERT ON bookings
+        WHEN NEW.ticket_code IS NULL OR TRIM(NEW.ticket_code) = ''
+        BEGIN
+          SELECT RAISE(ABORT, 'ticket_code is required for new bookings');
         END;
       `);
     },
