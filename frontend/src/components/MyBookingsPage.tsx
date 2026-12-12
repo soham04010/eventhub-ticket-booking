@@ -16,6 +16,7 @@ interface MyBookingsPageProps {
   bookings: BookingItem[];
   loading: boolean;
   onCancelBooking: (bookingId: string) => Promise<void>;
+  onOpenTicket?: (bookingId: string) => void;
   onExploreEvents?: () => void;
 }
 
@@ -23,6 +24,7 @@ export function MyBookingsPage({
   bookings,
   loading,
   onCancelBooking,
+  onOpenTicket,
   onExploreEvents,
 }: MyBookingsPageProps) {
   const [activeTab, setActiveTab] = useState<BookingTab>('upcoming');
@@ -186,14 +188,23 @@ export function MyBookingsPage({
           ) : (
             activeItems.map((booking) => {
               const started = isEventStarted(booking.event.dateTime);
-              const canCancel = booking.status === 'confirmed' && !started;
+              const isCheckedIn = Boolean(booking.checkedInAt);
               const isConfirmed = booking.status === 'confirmed';
+              const canCancel = isConfirmed && !isCheckedIn && !started;
               const stub = formatDateStub(booking.event.dateTime);
 
               return (
                 <article
                   key={booking.id}
-                  className="relative flex flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-card-hover)] motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:flex-row"
+                  onClick={(e) => {
+                    if (!onOpenTicket || (e.target as HTMLElement).closest('button, a')) {
+                      return;
+                    }
+                    onOpenTicket(booking.id);
+                  }}
+                  className={`relative flex flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-card-hover)] motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:flex-row ${
+                    onOpenTicket ? 'cursor-pointer hover:border-[var(--color-brand-600)]' : ''
+                  }`}
                 >
                   {/* Left Ticket Date Stub */}
                   <div
@@ -245,8 +256,28 @@ export function MyBookingsPage({
                       </div>
 
                       <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
-                        {booking.event.name}
+                        {onOpenTicket ? (
+                          <a
+                            href={`/bookings/${booking.id}/ticket`}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              onOpenTicket(booking.id);
+                            }}
+                            className="hover:underline"
+                          >
+                            {booking.event.name}
+                          </a>
+                        ) : (
+                          booking.event.name
+                        )}
                       </h2>
+
+                      {booking.ticketCode && (
+                        <p className="font-mono text-xs font-semibold text-[var(--brand-accent-text)]">
+                          Code: {booking.ticketCode}
+                          {isCheckedIn ? ' • Checked in' : ''}
+                        </p>
+                      )}
 
                       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--text-secondary)]">
                         <span className="inline-flex items-center gap-1.5">
@@ -288,7 +319,10 @@ export function MyBookingsPage({
                           <button
                             type="button"
                             disabled={cancellingId === booking.id}
-                            onClick={() => setPendingCancel(booking)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setPendingCancel(booking);
+                            }}
                             className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-4 py-2 text-sm font-semibold transition active:scale-[0.98] motion-reduce:active:scale-100 disabled:opacity-50"
                             style={{
                               backgroundColor: 'var(--danger-bg)',

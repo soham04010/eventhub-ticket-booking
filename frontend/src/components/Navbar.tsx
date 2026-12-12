@@ -6,6 +6,7 @@ import {
   Home,
   LogOut,
   Moon,
+  QrCode,
   Search,
   ShieldCheck,
   Sun,
@@ -18,7 +19,14 @@ import { ThemeMode } from '../hooks/useTheme';
 import { User } from '../types';
 import { PassHarborLogo } from './PassHarborLogo';
 
-export type ActiveView = 'events' | 'browse' | 'event-detail' | 'bookings' | 'admin';
+export type ActiveView =
+  | 'events'
+  | 'browse'
+  | 'event-detail'
+  | 'bookings'
+  | 'ticket'
+  | 'admin'
+  | 'verify-tickets';
 
 interface NavbarProps {
   user: User | null;
@@ -153,9 +161,11 @@ export function Navbar({
             {user && (
               <button
                 type="button"
-                aria-current={activeView === 'bookings' ? 'page' : undefined}
+                aria-current={
+                  activeView === 'bookings' || activeView === 'ticket' ? 'page' : undefined
+                }
                 onClick={() => onSelectView('bookings')}
-                className={navBtnClass(activeView === 'bookings')}
+                className={navBtnClass(activeView === 'bookings' || activeView === 'ticket')}
               >
                 <Ticket className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>My Bookings</span>
@@ -163,15 +173,29 @@ export function Navbar({
             )}
 
             {user?.role === 'ADMIN' && (
-              <button
-                type="button"
-                aria-current={activeView === 'admin' ? 'page' : undefined}
-                onClick={() => onSelectView('admin')}
-                className={navBtnClass(activeView === 'admin', 'hidden lg:inline-flex')}
-              >
-                <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Admin Console</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  aria-current={activeView === 'admin' ? 'page' : undefined}
+                  onClick={() => onSelectView('admin')}
+                  className={navBtnClass(activeView === 'admin', 'hidden lg:inline-flex')}
+                >
+                  <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Admin Console</span>
+                </button>
+                <button
+                  type="button"
+                  aria-current={activeView === 'verify-tickets' ? 'page' : undefined}
+                  onClick={() => onSelectView('verify-tickets')}
+                  className={navBtnClass(
+                    activeView === 'verify-tickets',
+                    'hidden lg:inline-flex'
+                  )}
+                >
+                  <QrCode className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Verify Tickets</span>
+                </button>
+              </>
             )}
           </nav>
 
@@ -246,18 +270,32 @@ export function Navbar({
                       </button>
 
                       {user.role === 'ADMIN' && (
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => handleMenuNavigate('admin')}
-                          className="flex min-h-[44px] w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium text-[var(--text-primary)] transition hover:bg-[var(--surface-subtle)]"
-                        >
-                          <ShieldCheck
-                            className="h-4 w-4 text-[var(--brand-accent-text)]"
-                            aria-hidden="true"
-                          />
-                          <span>Admin Console</span>
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => handleMenuNavigate('admin')}
+                            className="flex min-h-[44px] w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium text-[var(--text-primary)] transition hover:bg-[var(--surface-subtle)]"
+                          >
+                            <ShieldCheck
+                              className="h-4 w-4 text-[var(--brand-accent-text)]"
+                              aria-hidden="true"
+                            />
+                            <span>Admin Console</span>
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => handleMenuNavigate('verify-tickets')}
+                            className="flex min-h-[44px] w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium text-[var(--text-primary)] transition hover:bg-[var(--surface-subtle)]"
+                          >
+                            <QrCode
+                              className="h-4 w-4 text-[var(--brand-accent-text)]"
+                              aria-hidden="true"
+                            />
+                            <span>Verify Tickets</span>
+                          </button>
+                        </>
                       )}
                     </div>
 
@@ -402,17 +440,30 @@ export function Navbar({
               </button>
 
               {user.role === 'ADMIN' && (
-                <button
-                  type="button"
-                  onClick={() => handleMenuNavigate('admin')}
-                  className="flex min-h-[44px] w-full items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-4 py-2.5 text-left text-sm font-semibold text-[var(--text-primary)] transition hover:border-[var(--border-strong)]"
-                >
-                  <ShieldCheck
-                    className="h-4 w-4 text-[var(--brand-accent-text)]"
-                    aria-hidden="true"
-                  />
-                  <span>Admin Console</span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleMenuNavigate('admin')}
+                    className="flex min-h-[44px] w-full items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-4 py-2.5 text-left text-sm font-semibold text-[var(--text-primary)] transition hover:border-[var(--border-strong)]"
+                  >
+                    <ShieldCheck
+                      className="h-4 w-4 text-[var(--brand-accent-text)]"
+                      aria-hidden="true"
+                    />
+                    <span>Admin Console</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleMenuNavigate('verify-tickets')}
+                    className="flex min-h-[44px] w-full items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-4 py-2.5 text-left text-sm font-semibold text-[var(--text-primary)] transition hover:border-[var(--border-strong)]"
+                  >
+                    <QrCode
+                      className="h-4 w-4 text-[var(--brand-accent-text)]"
+                      aria-hidden="true"
+                    />
+                    <span>Verify Tickets</span>
+                  </button>
+                </>
               )}
 
               {onToggleTheme && (

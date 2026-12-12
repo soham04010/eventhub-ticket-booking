@@ -58,6 +58,7 @@ interface EventDetailPageProps {
     expectedPrice?: number
   ) => Promise<BookingConfirmationResult>;
   onGoToMyBookings: () => void;
+  onViewTicket?: (bookingId: string) => void;
 }
 
 export function EventDetailPage({
@@ -68,6 +69,7 @@ export function EventDetailPage({
   onBack,
   onBookTickets,
   onGoToMyBookings,
+  onViewTicket,
 }: EventDetailPageProps) {
   const [ticketsInput, setTicketsInput] = useState('1');
   const [submitting, setSubmitting] = useState(false);
@@ -473,6 +475,14 @@ export function EventDetailPage({
               </div>
 
               <dl className="space-y-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-3.5 text-sm">
+                {confirmed.booking.ticketCode && (
+                  <div className="flex flex-col gap-0.5">
+                    <dt className="text-xs text-[var(--text-secondary)]">Ticket Code</dt>
+                    <dd className="font-mono text-sm font-extrabold tracking-wider text-[var(--color-brand-800)] dark:text-blue-300">
+                      {confirmed.booking.ticketCode}
+                    </dd>
+                  </div>
+                )}
                 <div className="flex flex-col gap-0.5">
                   <dt className="text-xs text-[var(--text-secondary)]">Booking Reference</dt>
                   <dd className="font-mono text-xs font-bold tracking-tight break-all text-[var(--text-primary)]">
@@ -497,10 +507,24 @@ export function EventDetailPage({
               </dl>
 
               <div className="flex flex-col gap-2">
+                {onViewTicket && (
+                  <button
+                    type="button"
+                    onClick={() => onViewTicket(confirmed.booking.id)}
+                    className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--color-cta)] px-4 py-2.5 font-display text-sm font-bold text-white shadow-[var(--shadow-cta)] transition hover:bg-[var(--color-cta-hover)]"
+                  >
+                    <Ticket className="h-4 w-4" aria-hidden="true" />
+                    View ticket
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={onGoToMyBookings}
-                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--color-cta)] px-4 py-2.5 font-display text-sm font-bold text-white shadow-[var(--shadow-cta)] transition hover:bg-[var(--color-cta-hover)]"
+                  className={
+                    onViewTicket
+                      ? 'inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--border-strong)]'
+                      : 'inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--color-cta)] px-4 py-2.5 font-display text-sm font-bold text-white shadow-[var(--shadow-cta)] transition hover:bg-[var(--color-cta-hover)]'
+                  }
                 >
                   <Ticket className="h-4 w-4" aria-hidden="true" />
                   My Bookings

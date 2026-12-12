@@ -6,6 +6,7 @@ import {
   PerformerRole,
   PriceHistoryEntry,
   SortOrder,
+  TicketVerificationResult,
   User,
 } from '../types';
 
@@ -71,6 +72,16 @@ export function mapErrorCodeToFriendlyMessage(
       return 'The requested event could not be found.';
     case 'BOOKING_NOT_FOUND':
       return 'The requested booking could not be found.';
+    case 'TICKET_NOT_FOUND':
+      return 'No booking was found matching that ticket code.';
+    case 'TICKET_CANCELLED':
+      return 'This ticket has been cancelled and is no longer valid.';
+    case 'ALREADY_CHECKED_IN':
+      return typeof details?.checkedInAt === 'string'
+        ? `This ticket was already checked in (${new Date(details.checkedInAt).toLocaleString()}).`
+        : 'This ticket has already been checked in.';
+    case 'TICKET_ALREADY_CHECKED_IN':
+      return 'Checked-in tickets cannot be cancelled.';
     case 'RATE_LIMIT_EXCEEDED':
       return 'Too many requests. Please wait a moment and try again.';
     case 'ACCOUNT_LOCKED':
@@ -311,6 +322,30 @@ export const apiClient = {
 
   getMyBookings(token: string) {
     return requestJson<{ bookings: BookingItem[] }>('/bookings/me', {}, token);
+  },
+
+  getBookingById(token: string, bookingId: string) {
+    return requestJson<{ booking: BookingItem }>(
+      `/bookings/${encodeURIComponent(bookingId)}`,
+      {},
+      token
+    );
+  },
+
+  verifyTicket(token: string, code: string) {
+    return requestJson<{ ticket: TicketVerificationResult }>(
+      `/tickets/${encodeURIComponent(code.trim().toUpperCase())}`,
+      {},
+      token
+    );
+  },
+
+  checkInTicket(token: string, code: string) {
+    return requestJson<{ ticket: TicketVerificationResult }>(
+      `/tickets/${encodeURIComponent(code.trim().toUpperCase())}/check-in`,
+      { method: 'POST' },
+      token
+    );
   },
 
   cancelBooking(token: string, bookingId: string) {

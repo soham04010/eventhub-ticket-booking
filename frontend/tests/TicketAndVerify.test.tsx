@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
@@ -129,7 +129,7 @@ describe('Unique Ticket Code, QR Ticket View & Admin Verification UI (TDD)', () 
       description: null,
     };
 
-    render(
+    const { unmount } = render(
       <EventDetailPage
         event={sampleEvent}
         loading={false}
@@ -147,6 +147,7 @@ describe('Unique Ticket Code, QR Ticket View & Admin Verification UI (TDD)', () 
     await screen.findByText('EVT-ABCD-2345');
     await user.click(screen.getByRole('button', { name: /view ticket/i }));
     expect(onViewTicket).toHaveBeenCalledWith('bk-ticket-1');
+    unmount();
 
     const onOpenTicket = vi.fn();
     render(

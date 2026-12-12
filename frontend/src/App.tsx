@@ -13,6 +13,8 @@ import { EventsDashboard } from './components/EventsDashboard';
 import { EventsResultsPage } from './components/EventsResultsPage';
 import { MyBookingsPage } from './components/MyBookingsPage';
 import { ActiveView, Navbar } from './components/Navbar';
+import { TicketViewPage } from './components/TicketViewPage';
+import { VerifyTicketsPage } from './components/VerifyTicketsPage';
 import { useTheme } from './hooks/useTheme';
 import { BookingItem, EventItem, PaginationMeta, User } from './types';
 import {
@@ -33,6 +35,7 @@ interface RouteState {
   isResults: boolean;
   searchParams: EventSearchParams;
   eventId?: string;
+  bookingId?: string;
 }
 
 function readRouteStateFromLocation(): RouteState {
@@ -42,6 +45,18 @@ function readRouteStateFromLocation(): RouteState {
   const path = window.location.pathname;
   if (path === '/bookings') {
     return { view: 'bookings', isResults: false, searchParams: {} };
+  }
+  const ticketMatch = path.match(/^\/bookings\/([^/]+)\/ticket$/);
+  if (ticketMatch) {
+    return {
+      view: 'ticket',
+      isResults: false,
+      searchParams: {},
+      bookingId: decodeURIComponent(ticketMatch[1]),
+    };
+  }
+  if (path === '/admin/verify') {
+    return { view: 'verify-tickets', isResults: false, searchParams: {} };
   }
   if (path === '/admin') {
     return { view: 'admin', isResults: false, searchParams: {} };
@@ -101,6 +116,12 @@ export function App() {
   const [detailError, setDetailError] = useState<string | null>(null);
   const [adminEvents, setAdminEvents] = useState<EventItem[]>([]);
   const [bookings, setBookings] = useState<BookingItem[]>([]);
+  const [ticketBookingId, setTicketBookingId] = useState<string | null>(
+    initialRoute.bookingId ?? null
+  );
+  const [ticketBooking, setTicketBooking] = useState<BookingItem | null>(null);
+  const [loadingTicket, setLoadingTicket] = useState(false);
+  const [ticketError, setTicketError] = useState<string | null>(null);
   const [loadingEvents, setLoadingEvents] = useState(false);
   const [loadingBookings, setLoadingBookings] = useState(false);
   const [authError, setAuthError] = useState<AuthErrorInput>(null);
@@ -275,10 +296,30 @@ export function App() {
         const { user: currentUser } = await apiClient.me(token);
         if (cancelled) return;
         setUser(currentUser);
-        if (route.view === 'admin' && currentUser.role !== 'ADMIN') {
+        if ((route.view === 'admin' || route.view === 'verify-tickets') && currentUser.role !== 'ADMIN') {
           window.history.replaceState({}, '', '/');
           setActiveView('events');
         }
+        const ticketLoad =
+          route.view === 'ticket' && route.bookingId
+            ? (async () => {
+                setLoadingTicket(true);
+                setTicketError(null);
+                try {
+                  const res = await apiClient.getBookingById(token, route.bookingId!);
+                  if (!cancelled) setTicketBooking(res.booking);
+                } catch (err) {
+                  if (!cancelled) {
+                    setTicketBooking(null);
+                    setTicketError(
+                      err instanceof Error ? err.message : 'Unable to load ticket'
+                    );
+                  }
+                } finally {
+                  if (!cancelled) setLoadingTicket(false);
+                }
+              })()
+            : Promise.resolve();
         await Promise.all([
           route.view === 'event-detail' && route.eventId
             ? loadEventDetail(token, route.eventId)
@@ -286,6 +327,7 @@ export function App() {
               ? loadSearchedEvents(token, route.searchParams)
               : loadEvents(token),
           loadBookings(token),
+          ticketLoad,
           currentUser.role === 'ADMIN' ? loadAdminEvents(token) : Promise.resolve(),
         ]);
       } catch (err) {
@@ -322,7 +364,10 @@ export function App() {
   useEffect(() => {
     const onPopState = () => {
       const next = readRouteStateFromLocation();
-      if (next.view === 'admin' && user?.role !== 'ADMIN') {
+      if (
+        (next.view === 'admin' || next.view === 'verify-tickets') &&
+        user?.role !== 'ADMIN'
+      ) {
         window.history.replaceState({}, '', '/');
         setActiveView('events');
         setIsSearchResults(false);
@@ -334,7 +379,19 @@ export function App() {
       setIsSearchResults(next.isResults);
       setActiveSearchParams(next.searchParams);
       setDetailEventId(next.eventId ?? null);
-      if (token && next.view === 'event-detail' && next.eventId) {
+      setTicketBookingId(next.bookingId ?? null);
+      if (token && next.view === 'ticket' && next.bookingId) {
+        setLoadingTicket(true);
+        setTicketError(null);
+        void apiClient
+          .getBookingById(token, next.bookingId)
+          .then((res) => setTicketBooking(res.booking))
+          .catch((err) => {
+            setTicketBooking(null);
+            setTicketError(err instanceof Error ? err.message : 'Unable to load ticket');
+          })
+          .finally(() => setLoadingTicket(false));
+      } else if (token && next.view === 'event-detail' && next.eventId) {
         void loadEventDetail(token, next.eventId);
       } else if (token && (next.view === 'events' || next.view === 'browse')) {
         void loadSearchedEvents(token, next.searchParams).catch(() => {});
@@ -347,7 +404,7 @@ export function App() {
 
   const handleSelectView = useCallback(
     (view: ActiveView) => {
-      if (view === 'admin' && user?.role !== 'ADMIN') {
+      if ((view === 'admin' || view === 'verify-tickets') && user?.role !== 'ADMIN') {
         return;
       }
       setActiveView(view);
@@ -369,9 +426,43 @@ export function App() {
         window.history.pushState({}, '', '/bookings');
       } else if (view === 'admin') {
         window.history.pushState({}, '', '/admin');
+      } else if (view === 'verify-tickets') {
+        window.history.pushState({}, '', '/admin/verify');
       }
     },
     [token, user, activeSearchParams, loadEvents, loadSearchedEvents]
+  );
+
+  const loadTicketDetail = useCallback(
+    async (authToken: string, bookingId: string) => {
+      setLoadingTicket(true);
+      setTicketError(null);
+      try {
+        const res = await apiClient.getBookingById(authToken, bookingId);
+        setTicketBooking(res.booking);
+      } catch (err) {
+        setTicketBooking(null);
+        setTicketError(err instanceof Error ? err.message : 'Unable to load ticket');
+      } finally {
+        setLoadingTicket(false);
+      }
+    },
+    []
+  );
+
+  const handleOpenTicket = useCallback(
+    (bookingId: string) => {
+      const cached = bookings.find((b) => b.id === bookingId) ?? null;
+      setTicketBookingId(bookingId);
+      setTicketBooking(cached);
+      setTicketError(null);
+      setActiveView('ticket');
+      window.history.pushState({}, '', `/bookings/${encodeURIComponent(bookingId)}/ticket`);
+      if (token) {
+        void loadTicketDetail(token, bookingId);
+      }
+    },
+    [bookings, token, loadTicketDetail]
   );
 
   const completeAuthentication = (res: { token: string; user: User }) => {
@@ -761,6 +852,7 @@ export function App() {
             onBack={() => handleSelectView('browse')}
             onBookTickets={handleBookTickets}
             onGoToMyBookings={() => handleSelectView('bookings')}
+            onViewTicket={handleOpenTicket}
           />
         )}
 
@@ -770,9 +862,39 @@ export function App() {
               bookings={bookings}
               loading={loadingBookings}
               onCancelBooking={handleCancelBooking}
+              onOpenTicket={handleOpenTicket}
               onExploreEvents={() => handleSelectView('events')}
             />
           </div>
+        )}
+
+        {activeView === 'ticket' && (
+          <TicketViewPage
+            booking={ticketBooking}
+            loading={loadingTicket}
+            error={ticketError}
+            onRetry={() => {
+              if (!token || !ticketBookingId) return;
+              void loadTicketDetail(token, ticketBookingId);
+            }}
+            onBack={() => handleSelectView('bookings')}
+          />
+        )}
+
+        {activeView === 'verify-tickets' && user.role === 'ADMIN' && (
+          <VerifyTicketsPage
+            isAdmin={user.role === 'ADMIN'}
+            onVerify={async (code) => {
+              if (!token) throw new Error('Authentication required');
+              const res = await apiClient.verifyTicket(token, code);
+              return res.ticket;
+            }}
+            onCheckIn={async (code) => {
+              if (!token) throw new Error('Authentication required');
+              const res = await apiClient.checkInTicket(token, code);
+              return res.ticket;
+            }}
+          />
         )}
 
         {activeView === 'admin' && user.role === 'ADMIN' && (
