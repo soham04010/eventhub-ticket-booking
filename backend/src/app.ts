@@ -31,7 +31,7 @@ function parseAllowedOrigins(corsOrigin?: string): Set<string> {
   return new Set(
     raw
       .split(',')
-      .map((origin) => origin.trim())
+      .map((origin) => origin.trim().replace(/\/+$/, ''))
       .filter(Boolean)
   );
 }
@@ -41,6 +41,8 @@ function parseAllowedOrigins(corsOrigin?: string): Set<string> {
  */
 export function createApp(options: AppOptions): Express {
   const app = express();
+  // Trust one reverse-proxy hop (Render/Railway/Nginx) so X-Forwarded-For works safely with rate limiting
+  app.set('trust proxy', 1);
 
   app.use(helmet());
 
