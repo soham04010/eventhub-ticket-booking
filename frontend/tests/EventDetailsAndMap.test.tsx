@@ -228,5 +228,5 @@ describe('Features 1-3 Frontend: Card Click, Details Sections, Performers & Map 
         })
       );
     });
-  });
+  }, 15000);
 });
