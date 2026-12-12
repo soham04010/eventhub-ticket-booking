@@ -56,7 +56,7 @@ flowchart LR
 
 ## Entity-Relationship Diagram
 
-Schema defined in [`backend/src/db/migrations.ts`](backend/src/db/migrations.ts) (`001_initial_schema` & `002_search_indexes_and_event_code_normalization`):
+Schema defined in [`backend/src/db/migrations.ts`](backend/src/db/migrations.ts) (`001_initial_schema`, `002_search_indexes_and_event_code_normalization`, `003_event_details_performers_and_location`):
 
 ```mermaid
 erDiagram
@@ -78,9 +78,20 @@ erDiagram
     TEXT date_time "UTC ISO-8601 (indexed)"
     REAL ticket_price "CHECK >= 0 (indexed)"
     INTEGER seats_available "CHECK >= 0"
-    TEXT description "nullable"
+    TEXT description "nullable, <= 2000 chars"
+    TEXT address "nullable"
+    REAL latitude "nullable, -90..90 (paired w/ lng)"
+    REAL longitude "nullable, -180..180 (paired w/ lat)"
     TEXT created_at "UTC ISO-8601"
     TEXT updated_at "UTC ISO-8601"
+  }
+
+  EVENT_PERFORMERS {
+    TEXT id PK
+    TEXT event_id FK "REFERENCES events(id) ON DELETE CASCADE"
+    TEXT name "NOT NULL, trimmed <= 100 chars"
+    TEXT role "speaker | band | artist | performer | host | guest"
+    INTEGER display_order "NOT NULL"
   }
 
   BOOKINGS {
@@ -100,6 +111,7 @@ erDiagram
 
   USERS ||--o{ BOOKINGS : "places"
   EVENTS ||--o{ BOOKINGS : "allocates seats for"
+  EVENTS ||--o{ EVENT_PERFORMERS : "features"
 ```
 
 ---
@@ -183,12 +195,13 @@ When the backend is running locally, interactive API documentation is generated 
 ### Endpoints Summary
 | Area | Method & Path | Access | Notes |
 | :--- | :--- | :--- | :--- |
-| Health | `GET /api/health` | Public | Returns `{ "status": "ok" }` |
+| Health | `GET /api/health` | Public | Verifies SQLite reachability (`{ "status": "ok", "database": "ok" }`) |
 | Docs | `GET /api/docs`, `GET /api/docs.json` | Public | Swagger UI & live OpenAPI 3.0.3 spec |
 | Auth | `POST /api/auth/register`, `POST /api/auth/login` | Public (rate-limited) | Login protected by `LoginThrottle` lockout |
 | Auth | `GET /api/auth/me` | Authenticated | Returns current user profile |
-| Events | `GET /api/events`, `GET /api/events/search`, `GET /api/events/:id` | Authenticated | Supports `page`, `limit`, `sortBy`, `sortOrder` + multi-criteria filters |
-| Events | `POST /api/events`, `PUT /api/events/:id`, `DELETE /api/events/:id` | Admin | Enforces normalized unique `eventCode` |
+| Auth | `POST /api/auth/admins` | Admin | Provision additional administrator credentials |
+| Events | `GET /api/events`, `GET /api/events/search`, `GET /api/events/:id` | Authenticated | Returns `description`, `address`, `latitude`, `longitude`, & ordered `performers[]`; `?name=` matches event or performer names |
+| Events | `POST /api/events`, `PUT /api/events/:id`, `DELETE /api/events/:id` | Admin | Enforces normalized `eventCode`, performer & coordinate rules; `PUT` replaces performers atomically in one transaction |
 | Bookings | `POST /api/events/:id/book` | Authenticated | Atomic reservation with conditional seat decrement |
 | Bookings | `POST /api/events/:id/add-seats` | Admin | Atomic seat inventory increment |
 | Bookings | `GET /api/bookings/me`, `POST /api/bookings/:id/cancel` | Authenticated (Owner) | Pre-start owner-only cancellation |
@@ -319,10 +332,8 @@ Captured automatically during [`e2e/booking-flow.spec.ts`](e2e/booking-flow.spec
 
 ## Deployment
 
-- **Status**: Local-ready / verified in CI (`.github/workflows/ci.yml`); **no public URL deployed yet**.
-- **Production Deployment Notes**:
-  - **Backend**: Deploy `backend/` (`npm run build && npm start`) to a Node host supporting persistent volumes (for SQLite `DATABASE_PATH`), configuring `JWT_SECRET`, `CORS_ORIGIN`, and rate-limit env vars from `backend/.env.example`.
-  - **Frontend**: Deploy `frontend/dist` (`npm --prefix frontend run build`) to Vercel/Netlify and configure the `/api` rewrite or `VITE_API_URL` to point at the deployed backend origin.
+- **Hosting Guide**: See [`DEPLOYMENT.md`](DEPLOYMENT.md) for Railway (backend + persistent SQLite volume) and Vercel (`frontend/` + `VITE_API_URL`) setup, `create-admin` execution, backup commands, and Postgres migration path.
+- **CI Verification**: Automated linting, type-checking, backend/frontend coverage tests, and builds run via `.github/workflows/ci.yml`.
 
 ---
 
