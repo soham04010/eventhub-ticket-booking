@@ -23,7 +23,7 @@ describe('Security Hardening (Helmet, Strict CORS, Rate Limiting, Brute-Force Pr
 
     it('allows configured CORS origins and blocks unauthorized origins', async () => {
       ctx = createTestContext({
-        corsOrigin: 'https://app.example.com, https://admin.example.com',
+        corsOrigin: 'https://app.example.com, https://admin.example.com/',
       });
 
       const allowed = await request(ctx.app)
@@ -71,6 +71,42 @@ describe('Security Hardening (Helmet, Strict CORS, Rate Limiting, Brute-Force Pr
       // Non-auth health route remains unaffected
       const health = await request(ctx.app).get('/api/health');
       expect(health.status).toBe(200);
+    });
+
+    it('isolates rate limits per X-Forwarded-For client IP behind a reverse proxy without throwing validation errors', async () => {
+      ctx = createTestContext({
+        authRateLimitMax: 2,
+        authRateLimitWindowMs: 60_000,
+      });
+
+      for (let i = 0; i < 2; i++) {
+        const res = await request(ctx.app)
+          .post('/api/auth/login')
+          .set('X-Forwarded-For', '203.0.113.10')
+          .send({
+            email: 'nobody@example.com',
+            password: 'Password123!',
+          });
+        expect(res.status).toBe(401);
+      }
+
+      const blockedClientA = await request(ctx.app)
+        .post('/api/auth/login')
+        .set('X-Forwarded-For', '203.0.113.10')
+        .send({
+          email: 'nobody@example.com',
+          password: 'Password123!',
+        });
+      expect(blockedClientA.status).toBe(429);
+
+      const clientB = await request(ctx.app)
+        .post('/api/auth/login')
+        .set('X-Forwarded-For', '203.0.113.11')
+        .send({
+          email: 'nobody@example.com',
+          password: 'Password123!',
+        });
+      expect(clientB.status).toBe(401);
     });
   });
 
