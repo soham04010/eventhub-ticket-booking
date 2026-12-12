@@ -7,11 +7,13 @@ import { CategoryCoverArt } from './CategoryCoverArt';
 interface HappeningSoonCarouselProps {
   events: EventItem[];
   onBookClick: (event: EventItem) => void;
+  onOpenEvent?: (eventId: string) => void;
 }
 
 export function HappeningSoonCarousel({
   events,
   onBookClick,
+  onOpenEvent,
 }: HappeningSoonCarouselProps) {
   const trackRef = useRef<HTMLDivElement>(null);
 
@@ -66,7 +68,11 @@ export function HappeningSoonCarousel({
           return (
             <article
               key={`soon-${event.id}`}
-              className="flex w-[84%] shrink-0 snap-start flex-col justify-between overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] transition duration-200 hover:-translate-y-0.5 hover:border-[var(--color-brand-600)] hover:shadow-[var(--shadow-card-hover)] motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:w-[310px]"
+              onClick={(e) => {
+                if (!onOpenEvent || (e.target as HTMLElement).closest('button, a')) return;
+                onOpenEvent(event.id);
+              }}
+              className={`flex w-[84%] shrink-0 snap-start flex-col justify-between overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] transition duration-200 hover:-translate-y-0.5 hover:border-[var(--color-brand-600)] hover:shadow-[var(--shadow-card-hover)] motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:w-[310px] ${onOpenEvent ? 'cursor-pointer' : ''}`}
             >
               <div>
                 <div className="relative">
@@ -102,7 +108,20 @@ export function HappeningSoonCarousel({
                   </div>
 
                   <h3 className="mt-1.5 font-display text-base font-bold text-[var(--text-primary)]">
-                    {event.name}
+                    {onOpenEvent ? (
+                      <a
+                        href={`/events/${event.id}`}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          onOpenEvent(event.id);
+                        }}
+                        className="hover:underline"
+                      >
+                        {event.name}
+                      </a>
+                    ) : (
+                      event.name
+                    )}
                   </h3>
 
                   <div className="mt-2 space-y-1 text-xs text-[var(--text-secondary)]">
@@ -135,7 +154,10 @@ export function HappeningSoonCarousel({
                       ? `Reserve ${event.name} — Sold out`
                       : `Reserve tickets for ${event.name}`
                   }
-                  onClick={() => onBookClick(event)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onBookClick(event);
+                  }}
                   className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 py-2 font-display text-xs font-bold transition ${
                     soldOut
                       ? 'cursor-not-allowed border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-muted)]'

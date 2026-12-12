@@ -1,8 +1,9 @@
-import { FormEvent, useCallback, useMemo, useRef, useState } from 'react';
+import { FormEvent, lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpDown,
   CalendarDays,
   Layers,
+  MapPin,
   Pencil,
   Plus,
   PlusCircle,
@@ -14,7 +15,8 @@ import {
 } from 'lucide-react';
 import { ApiError, EventFormPayload } from '../api/client';
 import { useFocusTrap } from '../hooks/useFocusTrap';
-import { EventItem } from '../types';
+import { EventItem, PERFORMER_ROLES, PerformerRole } from '../types';
+import { searchNominatimAddress } from '../utils/nominatim';
 import {
   EVENT_CATEGORIES,
   formatCurrency,
@@ -43,7 +45,28 @@ type EventFieldKey =
   | 'category'
   | 'dateTime'
   | 'ticketPrice'
-  | 'seatsAvailable';
+  | 'seatsAvailable'
+  | 'description'
+  | 'address'
+  | 'coordinates'
+  | 'performers';
+
+const LazyEventLeafletMap = lazy(() => import('./EventLeafletMap'));
+const MAX_DESCRIPTION_CHARS = 2000;
+const MAX_PERFORMERS = 20;
+
+interface EditablePerformerRow {
+  key: string;
+  name: string;
+  role: PerformerRole;
+}
+
+function getPerformerSectionTitle(category: string): string {
+  const normalized = category.trim().toLowerCase();
+  if (normalized === 'conference') return 'Speakers (Optional)';
+  if (normalized === 'concert') return 'Artists / Bands (Optional)';
+  return 'Performers & Guests (Optional)';
+}
 
 type EventFieldErrors = Partial<Record<EventFieldKey, string>>;
 
@@ -91,6 +114,14 @@ export function AdminPanel({
   const [ticketPrice, setTicketPrice] = useState('499');
   const [seatsAvailable, setSeatsAvailable] = useState('100');
   const [description, setDescription] = useState('');
+  const [address, setAddress] = useState('');
+  const [latitude, setLatitude] = useState<number | null>(null);
+  const [longitude, setLongitude] = useState<number | null>(null);
+  const [performers, setPerformers] = useState<EditablePerformerRow[]>([]);
+  const [geocodeLoading, setGeocodeLoading] = useState(false);
+  const [geocodeError, setGeocodeError] = useState<string | null>(null);
+  const lastGeocodeAtRef = useRef<number>(0);
+
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<EventFieldErrors>({});
@@ -117,6 +148,11 @@ export function AdminPanel({
     setTicketPrice('499');
     setSeatsAvailable('100');
     setDescription('');
+    setAddress('');
+    setLatitude(null);
+    setLongitude(null);
+    setPerformers([]);
+    setGeocodeError(null);
     setFormError(null);
     setFieldErrors({});
   }, []);
@@ -143,6 +179,17 @@ export function AdminPanel({
     setTicketPrice(String(event.ticketPrice));
     setSeatsAvailable(String(event.seatsAvailable));
     setDescription(event.description ?? '');
+    setAddress(event.address ?? '');
+    setLatitude(event.latitude ?? null);
+    setLongitude(event.longitude ?? null);
+    setPerformers(
+      (event.performers ?? []).map((p, idx) => ({
+        key: p.id ?? `existing-${idx}`,
+        name: p.name,
+        role: p.role,
+      }))
+    );
+    setGeocodeError(null);
     setFormError(null);
     setFieldErrors({});
     setDrawerOpen(true);
@@ -250,6 +297,22 @@ export function AdminPanel({
         setFieldErrors({ seatsAvailable: message });
         return;
       }
+      if (lower.includes('description')) {
+        setFieldErrors({ description: message });
+        return;
+      }
+      if (lower.includes('address')) {
+        setFieldErrors({ address: message });
+        return;
+      }
+      if (lower.includes('latitude') || lower.includes('longitude')) {
+        setFieldErrors({ coordinates: message });
+        return;
+      }
+      if (lower.includes('performer')) {
+        setFieldErrors({ performers: message });
+        return;
+      }
     }
 
     setFormError(message);
@@ -269,6 +332,34 @@ export function AdminPanel({
     if (!dateTime || Number.isNaN(parsedDate.getTime())) {
       nextFieldErrors.dateTime = 'Please provide a valid date and time.';
     }
+    if (description.trim().length > MAX_DESCRIPTION_CHARS) {
+      nextFieldErrors.description = `Description must be at most ${MAX_DESCRIPTION_CHARS} characters.`;
+    }
+
+    if ((latitude === null) !== (longitude === null)) {
+      nextFieldErrors.coordinates = 'Both latitude and longitude must be set together.';
+    }
+
+    const seenPerformers = new Set<string>();
+    const normalizedPerformers: Array<{ name: string; role: PerformerRole }> = [];
+    for (const row of performers) {
+      const trimmed = row.name.trim();
+      if (!trimmed) {
+        nextFieldErrors.performers = 'All performer rows must have a non-empty name.';
+        break;
+      }
+      if (trimmed.length > 100) {
+        nextFieldErrors.performers = 'Performer names must be at most 100 characters.';
+        break;
+      }
+      const key = `${trimmed.toLowerCase()}::${row.role}`;
+      if (seenPerformers.has(key)) {
+        nextFieldErrors.performers = `Duplicate performer "${trimmed}" with role "${row.role}".`;
+        break;
+      }
+      seenPerformers.add(key);
+      normalizedPerformers.push({ name: trimmed, role: row.role });
+    }
 
     if (Object.keys(nextFieldErrors).length > 0) {
       setFieldErrors(nextFieldErrors);
@@ -285,7 +376,11 @@ export function AdminPanel({
         dateTime: parsedDate.toISOString(),
         ticketPrice: Number(ticketPrice),
         seatsAvailable: Number(seatsAvailable),
-        description: description.trim() || undefined,
+        description: description.trim() || null,
+        address: address.trim() || null,
+        latitude,
+        longitude,
+        performers: normalizedPerformers,
       };
 
       if (editingId) {
@@ -330,6 +425,42 @@ export function AdminPanel({
       );
     } finally {
       setAdminCreating(false);
+    }
+  };
+
+  const handleAddressSearch = async () => {
+    setGeocodeError(null);
+    const query = address.trim();
+    if (!query) {
+      setGeocodeError('Enter an address or landmark to search.');
+      return;
+    }
+
+    const nowMs = Date.now();
+    if (nowMs - lastGeocodeAtRef.current < 1000) {
+      setGeocodeError('Please wait 1 second between address searches.');
+      return;
+    }
+    lastGeocodeAtRef.current = nowMs;
+
+    setGeocodeLoading(true);
+    try {
+      const result = await searchNominatimAddress(query);
+      if (!result) {
+        setGeocodeError(
+          'No matching location found. Try a clearer address or click on the map.'
+        );
+        return;
+      }
+      setLatitude(result.latitude);
+      setLongitude(result.longitude);
+      setFieldErrors((prev) => ({ ...prev, coordinates: undefined }));
+    } catch (err) {
+      setGeocodeError(
+        err instanceof Error ? err.message : 'Unable to search location right now.'
+      );
+    } finally {
+      setGeocodeLoading(false);
     }
   };
 
@@ -1197,20 +1328,249 @@ export function AdminPanel({
                 </div>
 
                 <div>
-                  <label
-                    htmlFor="admin-desc"
-                    className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]"
-                  >
-                    Description (Optional)
-                  </label>
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="admin-desc"
+                      className="block text-xs font-semibold text-[var(--text-secondary)]"
+                    >
+                      Description (Optional)
+                    </label>
+                    <span
+                      className="text-[11px] font-medium tabular-nums"
+                      style={{
+                        color:
+                          description.trim().length > MAX_DESCRIPTION_CHARS
+                            ? 'var(--danger-text)'
+                            : 'var(--text-muted)',
+                      }}
+                    >
+                      {description.trim().length}/{MAX_DESCRIPTION_CHARS}
+                    </span>
+                  </div>
                   <textarea
                     id="admin-desc"
                     rows={3}
+                    maxLength={MAX_DESCRIPTION_CHARS}
                     value={description}
-                    onChange={(e) => setDescription(e.target.value)}
+                    onChange={(e) => {
+                      setDescription(e.target.value);
+                      setFieldErrors((prev) => ({ ...prev, description: undefined }));
+                    }}
+                    aria-invalid={Boolean(fieldErrors.description)}
                     placeholder="Brief highlight of the event..."
                     className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--color-brand-600)]"
                   />
+                  {fieldErrors.description && (
+                    <p
+                      role="alert"
+                      className="mt-1 text-xs font-medium"
+                      style={{ color: 'var(--danger-text)' }}
+                    >
+                      {fieldErrors.description}
+                    </p>
+                  )}
+                </div>
+
+                {/* Performers / Speakers Dynamic Section */}
+                <div className="space-y-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-xs font-semibold text-[var(--text-primary)]">
+                        {getPerformerSectionTitle(category)}
+                      </h3>
+                      <p className="text-[11px] text-[var(--text-muted)]">
+                        {performers.length}/{MAX_PERFORMERS} entries
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={performers.length >= MAX_PERFORMERS}
+                      onClick={() => {
+                        setPerformers((prev) => [
+                          ...prev,
+                          {
+                            key: `perf-${Date.now()}-${prev.length}`,
+                            name: '',
+                            role:
+                              category === 'conference'
+                                ? 'speaker'
+                                : category === 'concert'
+                                  ? 'artist'
+                                  : 'performer',
+                          },
+                        ]);
+                        setFieldErrors((prev) => ({ ...prev, performers: undefined }));
+                      }}
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--border-strong)] disabled:opacity-40"
+                    >
+                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                      Add Row
+                    </button>
+                  </div>
+
+                  {performers.map((row, idx) => (
+                    <div key={row.key} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+                      <input
+                        type="text"
+                        maxLength={100}
+                        aria-label={`Performer ${idx + 1} name`}
+                        placeholder="Full name"
+                        value={row.name}
+                        onChange={(e) => {
+                          const nextVal = e.target.value;
+                          setPerformers((prev) =>
+                            prev.map((item) =>
+                              item.key === row.key ? { ...item, name: nextVal } : item
+                            )
+                          );
+                          setFieldErrors((prev) => ({ ...prev, performers: undefined }));
+                        }}
+                        className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)]"
+                      />
+                      <select
+                        aria-label={`Performer ${idx + 1} role`}
+                        value={row.role}
+                        onChange={(e) => {
+                          const nextRole = e.target.value as PerformerRole;
+                          setPerformers((prev) =>
+                            prev.map((item) =>
+                              item.key === row.key ? { ...item, role: nextRole } : item
+                            )
+                          );
+                          setFieldErrors((prev) => ({ ...prev, performers: undefined }));
+                        }}
+                        className="min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2.5 py-2 text-xs font-medium capitalize text-[var(--text-primary)]"
+                      >
+                        {PERFORMER_ROLES.map((roleOpt) => (
+                          <option key={roleOpt} value={roleOpt}>
+                            {roleOpt.charAt(0).toUpperCase() + roleOpt.slice(1)}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        aria-label={`Remove performer ${idx + 1}`}
+                        onClick={() => {
+                          setPerformers((prev) => prev.filter((item) => item.key !== row.key));
+                          setFieldErrors((prev) => ({ ...prev, performers: undefined }));
+                        }}
+                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--danger-text)]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  ))}
+
+                  {fieldErrors.performers && (
+                    <p
+                      role="alert"
+                      className="text-xs font-medium"
+                      style={{ color: 'var(--danger-text)' }}
+                    >
+                      {fieldErrors.performers}
+                    </p>
+                  )}
+                </div>
+
+                {/* Address Search + Interactive Location Map Picker */}
+                <div className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-3.5">
+                  <div>
+                    <label
+                      htmlFor="admin-address"
+                      className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]"
+                    >
+                      <MapPin className="h-3.5 w-3.5 text-[var(--color-cta)]" aria-hidden="true" />
+                      Full Address &amp; Map Pin (Optional)
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        id="admin-address"
+                        type="text"
+                        maxLength={500}
+                        value={address}
+                        onChange={(e) => {
+                          setAddress(e.target.value);
+                          setGeocodeError(null);
+                          setFieldErrors((prev) => ({ ...prev, address: undefined }));
+                        }}
+                        placeholder="Street address, landmark, city"
+                        className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void handleAddressSearch()}
+                        disabled={geocodeLoading}
+                        className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--border-strong)] disabled:opacity-50"
+                      >
+                        <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                        {geocodeLoading ? 'Searching...' : 'Search'}
+                      </button>
+                    </div>
+                    <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                      Click Search to geocode via OpenStreetMap, or click/drag directly on the map below.
+                    </p>
+                  </div>
+
+                  {geocodeError && (
+                    <p
+                      role="alert"
+                      className="text-xs font-medium"
+                      style={{ color: 'var(--danger-text)' }}
+                    >
+                      {geocodeError}
+                    </p>
+                  )}
+
+                  {fieldErrors.coordinates && (
+                    <p
+                      role="alert"
+                      className="text-xs font-medium"
+                      style={{ color: 'var(--danger-text)' }}
+                    >
+                      {fieldErrors.coordinates}
+                    </p>
+                  )}
+
+                  <Suspense
+                    fallback={
+                      <div className="flex h-48 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] text-xs text-[var(--text-muted)]">
+                        Loading map picker...
+                      </div>
+                    }
+                  >
+                    <LazyEventLeafletMap
+                      interactive
+                      heightClassName="h-48"
+                      latitude={latitude}
+                      longitude={longitude}
+                      venueLabel={venue || name}
+                      addressLabel={address}
+                      onSelectCoordinates={(lat, lng) => {
+                        setLatitude(lat);
+                        setLongitude(lng);
+                        setGeocodeError(null);
+                        setFieldErrors((prev) => ({ ...prev, coordinates: undefined }));
+                      }}
+                    />
+                  </Suspense>
+
+                  {latitude !== null && longitude !== null && (
+                    <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
+                      <span className="font-mono tabular-nums">
+                        Pin: {latitude.toFixed(5)}, {longitude.toFixed(5)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLatitude(null);
+                          setLongitude(null);
+                        }}
+                        className="inline-flex min-h-[44px] items-center rounded-lg px-2 text-xs font-semibold text-[var(--danger-text)] hover:underline"
+                      >
+                        Clear pin
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
 

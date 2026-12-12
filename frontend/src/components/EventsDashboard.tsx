@@ -112,6 +112,7 @@ export function EventsDashboard({
           <HappeningSoonCarousel
             events={happeningSoonEvents}
             onBookClick={(evt) => setSelectedEvent(evt)}
+            onOpenEvent={onOpenEvent}
           />
         )}
 

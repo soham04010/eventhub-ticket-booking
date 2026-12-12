@@ -8,6 +8,24 @@ export interface User {
   createdAt?: string;
 }
 
+export const PERFORMER_ROLES = [
+  'speaker',
+  'band',
+  'artist',
+  'performer',
+  'host',
+  'guest',
+] as const;
+
+export type PerformerRole = (typeof PERFORMER_ROLES)[number];
+
+export interface EventPerformer {
+  id?: string;
+  name: string;
+  role: PerformerRole;
+  displayOrder?: number;
+}
+
 export interface EventItem {
   id: string;
   eventCode: string;
@@ -18,6 +36,10 @@ export interface EventItem {
   ticketPrice: number;
   seatsAvailable: number;
   description: string | null;
+  address?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  performers?: EventPerformer[];
 }
 
 export type EventSortField = 'dateTime' | 'ticketPrice' | 'name' | 'seatsAvailable';

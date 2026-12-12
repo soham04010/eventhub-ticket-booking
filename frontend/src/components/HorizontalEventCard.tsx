@@ -35,7 +35,13 @@ export function HorizontalEventCard({
   const dateStub = formatDateStub(event.dateTime);
 
   return (
-    <article className="group flex flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] transition duration-200 hover:-translate-y-0.5 hover:border-[var(--color-brand-600)] hover:shadow-[var(--shadow-card-hover)] motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:flex-row">
+    <article
+      onClick={(e) => {
+        if (!onOpenEvent || (e.target as HTMLElement).closest('button, a')) return;
+        onOpenEvent(event.id);
+      }}
+      className={`group flex flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] transition duration-200 hover:-translate-y-0.5 hover:border-[var(--color-brand-600)] hover:shadow-[var(--shadow-card-hover)] motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:flex-row ${onOpenEvent ? 'cursor-pointer' : ''}`}
+    >
       {/* Left cover art + date badge */}
       <div className="relative shrink-0 sm:w-52">
         <div className="h-28 sm:h-full [&>div]:h-full">
@@ -187,7 +193,10 @@ export function HorizontalEventCard({
                 ? `${event.name} — ${disabledReason}`
                 : `Book tickets for ${event.name}`
             }
-            onClick={() => onBookClick(event)}
+            onClick={(e) => {
+              e.stopPropagation();
+              onBookClick(event);
+            }}
             className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 font-display text-sm font-bold transition ${
               disabled
                 ? 'cursor-not-allowed border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-muted)]'

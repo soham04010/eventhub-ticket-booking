@@ -1,16 +1,19 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, lazy, Suspense, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
   Calendar,
   CheckCircle2,
+  ExternalLink,
   Lock,
   MapPin,
   Minus,
+  Navigation,
   Plus,
   Receipt,
   RotateCcw,
   ShieldCheck,
+  Sparkles,
   Ticket,
   Users,
 } from 'lucide-react';
@@ -24,6 +27,15 @@ import {
 } from '../utils/format';
 import { AnimatedPrice } from './AnimatedPrice';
 import { CategoryCoverArt } from './CategoryCoverArt';
+
+const LazyEventLeafletMap = lazy(() => import('./EventLeafletMap'));
+
+function getPerformersHeading(category: string): string {
+  const normalized = category.trim().toLowerCase();
+  if (normalized === 'conference') return 'Speakers';
+  if (normalized === 'concert') return 'Artists & Bands';
+  return 'Featured Lineup';
+}
 
 interface BookingConfirmationResult {
   booking: BookingItem;
@@ -255,6 +267,18 @@ export function EventDetailPage({
                   {formatDateTime(activeEvent.dateTime)}
                 </dd>
               </div>
+
+              {activeEvent.address && (
+                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-3.5 sm:col-span-2">
+                  <dt className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                    <Navigation className="h-3.5 w-3.5 text-[var(--color-brand-600)]" aria-hidden="true" />
+                    Full Address
+                  </dt>
+                  <dd className="mt-1 text-sm font-medium text-[var(--text-primary)]">
+                    {activeEvent.address}
+                  </dd>
+                </div>
+              )}
             </dl>
 
             {activeEvent.description && (
@@ -262,12 +286,90 @@ export function EventDetailPage({
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                   About This Event
                 </h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">
+                <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-[var(--text-secondary)]">
                   {activeEvent.description}
                 </p>
               </div>
             )}
           </div>
+
+          {activeEvent.performers && activeEvent.performers.length > 0 && (
+            <section
+              aria-labelledby="detail-performers-heading"
+              className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5 shadow-[var(--shadow-card)] sm:p-6"
+            >
+              <h2
+                id="detail-performers-heading"
+                className="flex items-center gap-2 font-display text-lg font-bold text-[var(--text-primary)]"
+              >
+                <Sparkles className="h-5 w-5 text-[var(--color-cta)]" aria-hidden="true" />
+                {getPerformersHeading(activeEvent.category)}
+              </h2>
+              <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+                {activeEvent.performers.map((performer, idx) => (
+                  <li
+                    key={performer.id ?? `${performer.name}-${performer.role}-${idx}`}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-4 py-3"
+                  >
+                    <span className="font-display text-sm font-bold text-[var(--text-primary)]">
+                      {performer.name}
+                    </span>
+                    <span className="shrink-0 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-2.5 py-0.5 text-xs font-semibold capitalize text-[var(--text-secondary)]">
+                      {performer.role}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {activeEvent.latitude != null && activeEvent.longitude != null && (
+            <section
+              aria-labelledby="detail-map-heading"
+              className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5 shadow-[var(--shadow-card)] sm:p-6"
+            >
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2
+                    id="detail-map-heading"
+                    className="font-display text-lg font-bold text-[var(--text-primary)]"
+                  >
+                    Location Map
+                  </h2>
+                  {(activeEvent.address || activeEvent.venue) && (
+                    <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                      {activeEvent.address ?? activeEvent.venue}
+                    </p>
+                  )}
+                </div>
+
+                <a
+                  href={`https://www.google.com/maps/dir/?api=1&destination=${activeEvent.latitude},${activeEvent.longitude}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--border-strong)]"
+                >
+                  <ExternalLink className="h-3.5 w-3.5 text-[var(--color-cta)]" aria-hidden="true" />
+                  Get directions
+                </a>
+              </div>
+
+              <Suspense
+                fallback={
+                  <div className="flex h-64 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] text-xs text-[var(--text-muted)]">
+                    Loading location map...
+                  </div>
+                }
+              >
+                <LazyEventLeafletMap
+                  latitude={activeEvent.latitude}
+                  longitude={activeEvent.longitude}
+                  venueLabel={activeEvent.venue}
+                  addressLabel={activeEvent.address}
+                />
+              </Suspense>
+            </section>
+          )}
 
           <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5 shadow-[var(--shadow-card)] sm:p-6">
             <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">

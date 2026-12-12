@@ -3,11 +3,17 @@ import {
   EventItem,
   EventSortField,
   PaginationMeta,
+  PerformerRole,
   SortOrder,
   User,
 } from '../types';
 
-const API_BASE = '/api';
+const configuredApiUrl = import.meta.env.VITE_API_URL?.trim().replace(/\/+$/, '');
+const API_BASE = configuredApiUrl
+  ? configuredApiUrl.endsWith('/api')
+    ? configuredApiUrl
+    : `${configuredApiUrl}/api`
+  : '/api';
 
 export type ErrorDetails = Record<string, unknown> | null;
 
@@ -115,7 +121,11 @@ export interface EventFormPayload {
   dateTime: string;
   ticketPrice: number;
   seatsAvailable: number;
-  description?: string;
+  description?: string | null;
+  address?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  performers?: Array<{ name: string; role: PerformerRole }>;
 }
 
 async function requestJson<T>(
