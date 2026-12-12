@@ -11,10 +11,17 @@ Architecture split:
 
 ### Build & Start Settings
 - **Root Directory**: `backend`
-- **Build Command**: `npm ci && npm run build`
+- **Node Version**: `22` (pinned via `backend/.node-version`)
+- **Build Command**: `npm ci --include=dev && npm run build` *(use `--include=dev` on Render/Railway when `NODE_ENV=production` is set during build so `typescript` `5.9.3` and `@types/*` are installed instead of falling back to a global compiler)*
 - **Start Command**: `npm start` *(runs `node dist/server.js`, executes idempotent SQLite migrations automatically on boot, enables WAL mode and `foreign_keys = ON`, and creates the DB parent folder if missing)*
 - **Health Check Path**: `/api/health` *(verifies both Express and SQLite `SELECT 1` reachability; returns HTTP `200` when healthy)*
 - **Replicas / Scaling**: **Keep strictly at 1 instance.** SQLite WAL locks work only on a single attached filesystem; horizontal multi-replica scaling against one file or local disk will fail or diverge.
+
+### Free Demo Alternative: Render Web Service (No Credit Card)
+If hosting a live demo on Render's Free tier (`750 hrs/month`, ephemeral filesystem):
+- Set **Root Directory** to `backend`, **Build Command** to `npm ci --include=dev && npm run build`, and **Start Command** to `npm start`.
+- Set `DB_PATH=/tmp/event_booking.db`, `NODE_ENV=production`, `JWT_SECRET`, `CORS_ORIGIN`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD`.
+- Note: Render Free does not include a persistent disk, so `/tmp/event_booking.db` resets when the container sleeps or redeploys; `server.ts` automatically runs migrations and seeds the configured admin + starter events on every boot.
 
 ### Attach Persistent Volume
 1. In your Railway backend service, open **Volumes** → **Add Volume**.
