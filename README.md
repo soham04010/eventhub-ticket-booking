@@ -56,7 +56,7 @@ flowchart LR
 
 ## Entity-Relationship Diagram
 
-Schema defined in [`backend/src/db/migrations.ts`](backend/src/db/migrations.ts) (`001_initial_schema`, `002_search_indexes_and_event_code_normalization`, `003_event_details_performers_and_location`, `004_pricing_and_price_history`):
+Schema defined in [`backend/src/db/migrations.ts`](backend/src/db/migrations.ts) (`001_initial_schema`, `002_search_indexes_and_event_code_normalization`, `003_event_details_performers_and_location`, `004_pricing_and_price_history`, `005_booking_ticket_code_and_check_in`):
 
 ```mermaid
 erDiagram
@@ -103,6 +103,8 @@ erDiagram
     REAL total_price "CHECK >= 0"
     TEXT booked_at "UTC ISO-8601"
     TEXT status "confirmed | cancelled (CHECK)"
+    TEXT ticket_code UK "NOT NULL on new, EVT-XXXX-XXXX"
+    TEXT checked_in_at "nullable UTC ISO-8601"
   }
 
   PRICE_HISTORY {
@@ -143,6 +145,7 @@ erDiagram
 | **Error Envelope, Rate Limit, Lockout & OpenAPI** | `errorHandler`, `helmet`, `cors`, `express-rate-limit`, `LoginThrottle`, `spec.ts` + `routeIntrospector.ts` | [`backend/tests/security.test.ts`](backend/tests/security.test.ts), [`backend/tests/openapi.test.ts`](backend/tests/openapi.test.ts), [`frontend/tests/apiClient.test.ts`](frontend/tests/apiClient.test.ts) | `sets Helmet security headers and strips X-Powered-By`; `allows configured CORS origins and blocks unauthorized origins`; `returns 429 RATE_LIMIT_EXCEEDED after exceeding auth request threshold`; `locks account after repeated failed logins and unlocks after lockout duration via injectable clock`; `fails drift detection if a route exists in the Express router but not in the OpenAPI spec`; `maps INSUFFICIENT_SEATS... cleanly` |
 | **Price Changes, Discount Guard & Price History** | `EventService` (`markAsDiscount` only lowers `original_price`), SQLite `trg_events_original_price_*` (`original_price > ticket_price`), atomic `price_history` write + `409 PRICE_CHANGED` guard (`BookingRepository`), admin-only `GET /api/events/:id/price-history` | [`backend/tests/pricingAndUrgency.test.ts`](backend/tests/pricingAndUrgency.test.ts), [`frontend/tests/PricingAndUrgency.test.tsx`](frontend/tests/PricingAndUrgency.test.tsx) | `supports price decrease with markAsDiscount=true, clears originalPrice when false or increased...`; `enforces original_price > ticket_price at the SQLite DB level even when service is bypassed`; `records price_history on every price change in one atomic transaction, rolls back on failure, restricts history route to admins, and preserves old bookings`; `rejects booking with 409 PRICE_CHANGED and leaves seats intact when expectedPrice is stale`; RTL `PriceTag`, `PRICE_CHANGED`, & admin discount preview tests |
 | **Server-Side Urgency Thresholds (`URGENCY_THRESHOLDS`)** | `backend/src/config/urgency.ts` (`sold_out`: 0 seats; `almost_gone`: `<= 5` seats OR `<= 10%` capacity; `selling_fast`: `>= 70%` sold OR `>= 10` confirmed in last 24h; `filling_up`: `>= 40%` sold; `startsInLabel` `<= 7` days via injectable `Clock`; cancelled & `> 24h` bookings excluded) | [`backend/tests/pricingAndUrgency.test.ts`](backend/tests/pricingAndUrgency.test.ts), [`frontend/tests/PricingAndUrgency.test.tsx`](frontend/tests/PricingAndUrgency.test.tsx) | `exposes tunable urgency constants and computes sold_out, almost_gone, selling_fast, filling_up, none boundaries accurately`; `lowers urgency level when add-seats increases capacity and computes startsInLabel within 7 days`; RTL `UrgencyBadge` & `EventCard` progress bar / `>= 3` 24h threshold tests |
+| **Unique Ticket Codes, Check-In & Ticket Privacy** | `ticketCode.ts` (`crypto.randomInt` over unambiguous `EVT-XXXX-XXXX`, <=5 retry rollback), Migration `005` backfill + trigger, owner-only `GET /api/bookings/:id`, rate-limited admin `GET/POST /api/tickets/:code`, reject cancel after check-in (`409 TICKET_ALREADY_CHECKED_IN`) | [`backend/tests/ticketCodesAndCheckIn.test.ts`](backend/tests/ticketCodesAndCheckIn.test.ts), [`frontend/tests/TicketAndVerify.test.tsx`](frontend/tests/TicketAndVerify.test.tsx) | `generates EVT-XXXX-XXXX codes...`; `retries up to 5 times on unique collision and leaves seats intact if all retries fail`; `backfills unique ticket codes onto existing bookings in a pre-005 DB...`; `enforces owner-only GET /api/bookings/:id...`; `restricts GET/POST /api/tickets/:code to admins, checks in once via clock, blocks double check-in, blocks cancel after check-in, and marks cancelled tickets invalid`; RTL `TicketViewPage` & `VerifyTicketsPage` tests |
 | **Frontend Workflows, Stepper, Accessibility & E2E** | React SPA components, `useFocusTrap`, `ConfirmDialog`, optimistic rollback | [`frontend/tests/*.test.tsx`](frontend/tests/), [`e2e/booking-flow.spec.ts`](e2e/booking-flow.spec.ts) | `displays events, disables Book button with explicit tooltip reasons, and passes axe audit`; `renders ticket stepper with min/max bounds, traps focus in modal, and submits chosen count`; `requires confirm dialog before cancelling upcoming confirmed booking and passes axe audit`; `renders semantic landmarks, aria-current nav, and rolls back optimistic cancel on API failure`; Playwright `full lifecycle...` |
 
 ---
@@ -218,7 +221,8 @@ When the backend is running locally, interactive API documentation is generated 
 | Events | `POST /api/events`, `PUT /api/events/:id`, `DELETE /api/events/:id` | Admin | Enforces normalized `eventCode`, performer & coordinate rules, `markAsDiscount` + atomic `price_history` |
 | Bookings | `POST /api/events/:id/book` | Authenticated | Atomic reservation (`expectedPrice` guard -> `409 PRICE_CHANGED`) |
 | Bookings | `POST /api/events/:id/add-seats` | Admin | Atomic seat inventory increment |
-| Bookings | `GET /api/bookings/me`, `POST /api/bookings/:id/cancel` | Authenticated (Owner) | Pre-start owner-only cancellation |
+| Bookings | `GET /api/bookings/me`, `GET /api/bookings/:id`, `POST /api/bookings/:id/cancel` | Authenticated (Owner) | Full ticket data & pre-start owner-only cancellation (rejects checked-in tickets) |
+| Tickets | `GET /api/tickets/:code`, `POST /api/tickets/:code/check-in` | Admin (rate-limited) | Verify ticket state (`VALID`, `CANCELLED`, `ALREADY_CHECKED_IN`) and atomically check in once |
 
 All error responses follow a uniform machine-readable envelope:
 ```json
