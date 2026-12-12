@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { ApiError, EventFormPayload } from '../api/client';
 import { useFocusTrap } from '../hooks/useFocusTrap';
-import { EventItem, PERFORMER_ROLES, PerformerRole } from '../types';
+import { EventItem, PERFORMER_ROLES, PerformerRole, PriceHistoryEntry } from '../types';
 import { searchNominatimAddress } from '../utils/nominatim';
 import {
   EVENT_CATEGORIES,
@@ -26,6 +26,7 @@ import {
   toLocalDateTimeInput,
 } from '../utils/format';
 import { ConfirmDialog } from './ConfirmDialog';
+import { PriceTag } from './PriceTag';
 
 type AdminSection = 'events' | 'admins';
 type EventStatusFilter = 'all' | 'upcoming' | 'sold-out' | 'past';
@@ -82,6 +83,7 @@ interface AdminPanelProps {
     email: string;
     password: string;
   }) => Promise<void>;
+  onFetchPriceHistory?: (eventId: string) => Promise<PriceHistoryEntry[]>;
 }
 
 function getEventStatus(event: EventItem): 'past' | 'sold-out' | 'upcoming' {
@@ -98,6 +100,7 @@ export function AdminPanel({
   onDeleteEvent,
   onAddSeats,
   onCreateAdmin,
+  onFetchPriceHistory,
 }: AdminPanelProps) {
   const [activeSection, setActiveSection] = useState<AdminSection>('events');
   const [searchQuery, setSearchQuery] = useState('');
@@ -112,6 +115,10 @@ export function AdminPanel({
   const [category, setCategory] = useState('concert');
   const [dateTime, setDateTime] = useState('');
   const [ticketPrice, setTicketPrice] = useState('499');
+  const [originalEditingPrice, setOriginalEditingPrice] = useState<number | null>(null);
+  const [markAsDiscount, setMarkAsDiscount] = useState(false);
+  const [priceHistory, setPriceHistory] = useState<PriceHistoryEntry[]>([]);
+  const [loadingPriceHistory, setLoadingPriceHistory] = useState(false);
   const [seatsAvailable, setSeatsAvailable] = useState('100');
   const [description, setDescription] = useState('');
   const [address, setAddress] = useState('');
@@ -146,6 +153,10 @@ export function AdminPanel({
     setCategory('concert');
     setDateTime('');
     setTicketPrice('499');
+    setOriginalEditingPrice(null);
+    setMarkAsDiscount(false);
+    setPriceHistory([]);
+    setLoadingPriceHistory(false);
     setSeatsAvailable('100');
     setDescription('');
     setAddress('');
@@ -177,6 +188,9 @@ export function AdminPanel({
     setCategory(event.category);
     setDateTime(toLocalDateTimeInput(event.dateTime));
     setTicketPrice(String(event.ticketPrice));
+    setOriginalEditingPrice(event.ticketPrice);
+    setMarkAsDiscount(false);
+    setPriceHistory([]);
     setSeatsAvailable(String(event.seatsAvailable));
     setDescription(event.description ?? '');
     setAddress(event.address ?? '');
@@ -193,6 +207,14 @@ export function AdminPanel({
     setFormError(null);
     setFieldErrors({});
     setDrawerOpen(true);
+
+    if (onFetchPriceHistory) {
+      setLoadingPriceHistory(true);
+      void onFetchPriceHistory(event.id)
+        .then((rows) => setPriceHistory(rows))
+        .catch(() => setPriceHistory([]))
+        .finally(() => setLoadingPriceHistory(false));
+    }
   };
 
   const summary = useMemo(() => {
@@ -368,13 +390,22 @@ export function AdminPanel({
 
     setSubmitting(true);
     try {
+      const parsedPriceNum = Number(ticketPrice);
+      const canShowDiscount =
+        editingId !== null &&
+        originalEditingPrice !== null &&
+        Number.isFinite(parsedPriceNum) &&
+        parsedPriceNum >= 0 &&
+        parsedPriceNum < originalEditingPrice;
+
       const payload: EventFormPayload = {
         eventCode: eventCode.trim(),
         name: name.trim(),
         venue: venue.trim(),
         category,
         dateTime: parsedDate.toISOString(),
-        ticketPrice: Number(ticketPrice),
+        ticketPrice: parsedPriceNum,
+        ...(editingId ? { markAsDiscount: canShowDiscount ? markAsDiscount : false } : {}),
         seatsAvailable: Number(seatsAvailable),
         description: description.trim() || null,
         address: address.trim() || null,
@@ -1257,12 +1288,19 @@ export function AdminPanel({
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label
-                      htmlFor="admin-price"
-                      className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]"
-                    >
-                      Ticket Price (₹)
-                    </label>
+                    <div className="mb-1 flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="admin-price"
+                        className="block text-xs font-semibold text-[var(--text-secondary)]"
+                      >
+                        Ticket Price (₹)
+                      </label>
+                      {editingId && originalEditingPrice !== null && (
+                        <span className="text-[11px] font-medium tabular-nums text-[var(--text-muted)]">
+                          Current: {formatCurrency(originalEditingPrice)}
+                        </span>
+                      )}
+                    </div>
                     <input
                       id="admin-price"
                       type="number"
@@ -1326,6 +1364,81 @@ export function AdminPanel({
                     )}
                   </div>
                 </div>
+
+                {/* Live Price Preview & Discount Toggle */}
+                {(() => {
+                  const nextPrice = Number(ticketPrice);
+                  const validNext = Number.isFinite(nextPrice) && nextPrice >= 0;
+                  const isLowerThanCurrent =
+                    editingId !== null &&
+                    originalEditingPrice !== null &&
+                    validNext &&
+                    nextPrice < originalEditingPrice;
+                  const previewOriginal =
+                    isLowerThanCurrent && markAsDiscount
+                      ? originalEditingPrice
+                      : null;
+
+                  if (!validNext) return null;
+                  return (
+                    <div className="space-y-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-3.5">
+                      {isLowerThanCurrent && (
+                        <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
+                          <input
+                            type="checkbox"
+                            checked={markAsDiscount}
+                            onChange={(e) => setMarkAsDiscount(e.target.checked)}
+                            className="h-4 w-4 rounded accent-[var(--color-brand-800)]"
+                          />
+                          <span>Show old price crossed out (discount)</span>
+                        </label>
+                      )}
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                          Card Price Preview
+                        </span>
+                        <PriceTag
+                          price={nextPrice}
+                          originalPrice={previewOriginal}
+                          size="sm"
+                          align="right"
+                        />
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* Read-only Price History (Edit Mode) */}
+                {editingId && (
+                  <div className="space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-3.5">
+                    <h3 className="text-xs font-semibold text-[var(--text-primary)]">
+                      Price History
+                    </h3>
+                    {loadingPriceHistory ? (
+                      <p className="text-xs text-[var(--text-muted)]">Loading history...</p>
+                    ) : priceHistory.length === 0 ? (
+                      <p className="text-xs text-[var(--text-muted)]">
+                        No price changes recorded yet.
+                      </p>
+                    ) : (
+                      <ul className="max-h-36 space-y-1.5 overflow-y-auto text-xs">
+                        {priceHistory.map((item) => (
+                          <li
+                            key={item.id}
+                            className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2.5 py-1.5"
+                          >
+                            <span className="font-mono font-semibold tabular-nums text-[var(--text-primary)]">
+                              {formatCurrency(item.oldPrice)} → {formatCurrency(item.newPrice)}
+                            </span>
+                            <span className="text-[11px] text-[var(--text-muted)]">
+                              {formatDateTime(item.changedAt)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
 
                 <div>
                   <div className="mb-1 flex items-center justify-between gap-2">

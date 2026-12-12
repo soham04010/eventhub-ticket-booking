@@ -8,6 +8,7 @@ import {
   isEventStarted,
 } from '../utils/format';
 import { ConfirmDialog } from './ConfirmDialog';
+import { PriceTag } from './PriceTag';
 
 type BookingTab = 'upcoming' | 'past' | 'cancelled';
 
@@ -271,13 +272,15 @@ export function MyBookingsPage({
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border-subtle)] pt-3 sm:justify-end sm:border-t-0 sm:pt-0">
-                      <div className="text-left sm:min-w-[110px] sm:text-right">
+                      <div className="text-left sm:min-w-[130px] sm:text-right">
                         <p className="text-xs text-[var(--text-secondary)]">
-                          {booking.tickets} {booking.tickets === 1 ? 'ticket' : 'tickets'}
+                          {booking.tickets} {booking.tickets === 1 ? 'ticket' : 'tickets'} • {formatCurrency(booking.unitPrice ?? Number((booking.totalPrice / booking.tickets).toFixed(2)))}/ea
                         </p>
-                        <p className="font-display text-lg font-extrabold tabular-nums text-[var(--text-primary)]">
-                          {formatCurrency(booking.totalPrice)}
-                        </p>
+                        <PriceTag
+                          price={booking.totalPrice}
+                          size="md"
+                          align="right"
+                        />
                       </div>
 
                       {canCancel && (

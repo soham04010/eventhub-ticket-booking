@@ -1,8 +1,11 @@
 import { useRef } from 'react';
 import { Calendar, ChevronLeft, ChevronRight, MapPin, Ticket } from 'lucide-react';
 import { EventItem } from '../types';
-import { formatCurrency, formatDateStub, formatDateTime } from '../utils/format';
+import { formatDateStub, formatDateTime } from '../utils/format';
 import { CategoryCoverArt } from './CategoryCoverArt';
+import { PriceTag } from './PriceTag';
+import { UrgencyBadge } from './UrgencyBadge';
+import { UrgencySignals } from './UrgencySignals';
 
 interface HappeningSoonCarouselProps {
   events: EventItem[];
@@ -92,18 +95,22 @@ export function HappeningSoonCarousel({
                     <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--brand-accent-text)]">
                       {event.category}
                     </span>
-                    {lowSeats && (
-                      <span
-                        className="rounded-full border px-2 py-0.5 text-[11px] font-semibold tabular-nums"
-                        style={{
-                          backgroundColor: 'var(--warning-bg)',
-                          borderColor: 'var(--warning-border)',
-                          color: 'var(--warning-text)',
-                        }}
-                      >
-                        Only {event.seatsAvailable}{' '}
-                        {event.seatsAvailable === 1 ? 'seat' : 'seats'} left
-                      </span>
+                    {event.urgency ? (
+                      <UrgencyBadge urgency={event.urgency} />
+                    ) : (
+                      lowSeats && (
+                        <span
+                          className="rounded-full border px-2 py-0.5 text-[11px] font-semibold tabular-nums"
+                          style={{
+                            backgroundColor: 'var(--warning-bg)',
+                            borderColor: 'var(--warning-border)',
+                            color: 'var(--warning-text)',
+                          }}
+                        >
+                          Only {event.seatsAvailable}{' '}
+                          {event.seatsAvailable === 1 ? 'seat' : 'seats'} left
+                        </span>
+                      )
                     )}
                   </div>
 
@@ -134,16 +141,23 @@ export function HappeningSoonCarousel({
                       <span>{formatDateTime(event.dateTime)}</span>
                     </p>
                   </div>
+
+                  <UrgencySignals
+                    urgency={event.urgency}
+                    startsInLabel={event.startsInLabel}
+                    compact
+                  />
                 </div>
               </div>
 
               <div className="flex items-center justify-between gap-3 border-t border-[var(--border-subtle)] px-4 py-3">
-                <div>
-                  <span className="block font-display text-base font-extrabold tabular-nums text-[var(--text-primary)]">
-                    {formatCurrency(event.ticketPrice)}
-                  </span>
-                  <span className="text-[11px] text-[var(--text-muted)]">per ticket</span>
-                </div>
+                <PriceTag
+                  price={event.price ?? event.ticketPrice}
+                  originalPrice={event.originalPrice}
+                  discountPercent={event.discountPercent}
+                  suffix="per ticket"
+                  size="sm"
+                />
 
                 <button
                   type="button"

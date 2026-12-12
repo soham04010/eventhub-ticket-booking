@@ -17,6 +17,7 @@ import {
   Ticket,
   Users,
 } from 'lucide-react';
+import { ApiError } from '../api/client';
 import { BookingItem, EventItem } from '../types';
 import {
   formatCurrency,
@@ -27,6 +28,9 @@ import {
 } from '../utils/format';
 import { AnimatedPrice } from './AnimatedPrice';
 import { CategoryCoverArt } from './CategoryCoverArt';
+import { PriceTag } from './PriceTag';
+import { UrgencyBadge } from './UrgencyBadge';
+import { UrgencySignals } from './UrgencySignals';
 
 const LazyEventLeafletMap = lazy(() => import('./EventLeafletMap'));
 
@@ -50,7 +54,8 @@ interface EventDetailPageProps {
   onBack: () => void;
   onBookTickets: (
     eventId: string,
-    tickets: number
+    tickets: number,
+    expectedPrice?: number
   ) => Promise<BookingConfirmationResult>;
   onGoToMyBookings: () => void;
 }
@@ -67,6 +72,7 @@ export function EventDetailPage({
   const [ticketsInput, setTicketsInput] = useState('1');
   const [submitting, setSubmitting] = useState(false);
   const [bookError, setBookError] = useState<string | null>(null);
+  const [changedPrice, setChangedPrice] = useState<number | null>(null);
   const [confirmed, setConfirmed] = useState<BookingConfirmationResult | null>(null);
 
   if (loading && !event) {
@@ -131,6 +137,7 @@ export function EventDetailPage({
   }
 
   const activeEvent = confirmed?.event ?? event;
+  const activeUnitPrice = changedPrice ?? activeEvent.price ?? activeEvent.ticketPrice;
   const soldOut = activeEvent.seatsAvailable <= 0;
   const lowSeats = activeEvent.seatsAvailable > 0 && activeEvent.seatsAvailable <= 10;
   const started = isEventStarted(activeEvent.dateTime);
@@ -149,6 +156,32 @@ export function EventDetailPage({
     setBookError(null);
   };
 
+  const executeDetailBooking = async (expectedPriceOverride?: number) => {
+    setBookError(null);
+    setSubmitting(true);
+    try {
+      const result =
+        expectedPriceOverride !== undefined
+          ? await onBookTickets(activeEvent.id, parsedTickets, expectedPriceOverride)
+          : await onBookTickets(activeEvent.id, parsedTickets);
+      setChangedPrice(null);
+      setConfirmed(result);
+    } catch (err) {
+      if (
+        err instanceof ApiError &&
+        err.code === 'PRICE_CHANGED' &&
+        typeof err.details?.currentPrice === 'number'
+      ) {
+        setChangedPrice(err.details.currentPrice);
+        setBookError(null);
+      } else {
+        setBookError(err instanceof Error ? err.message : 'Unable to complete booking');
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (disabled) return;
@@ -161,16 +194,7 @@ export function EventDetailPage({
       return;
     }
 
-    setBookError(null);
-    setSubmitting(true);
-    try {
-      const result = await onBookTickets(activeEvent.id, parsedTickets);
-      setConfirmed(result);
-    } catch (err) {
-      setBookError(err instanceof Error ? err.message : 'Unable to complete booking');
-    } finally {
-      setSubmitting(false);
-    }
+    await executeDetailBooking(changedPrice ?? undefined);
   };
 
   const reasonId = `detail-disabled-reason-${activeEvent.id}`;
@@ -291,6 +315,11 @@ export function EventDetailPage({
                 </p>
               </div>
             )}
+
+            <UrgencySignals
+              urgency={activeEvent.urgency}
+              startsInLabel={activeEvent.startsInLabel}
+            />
           </div>
 
           {activeEvent.performers && activeEvent.performers.length > 0 && (
@@ -492,50 +521,77 @@ export function EventDetailPage({
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-2.5 lg:space-y-4">
-              <div className="flex items-baseline justify-between gap-2">
-                <div>
-                  <strong className="font-display text-lg font-extrabold tabular-nums text-[var(--text-primary)] lg:text-2xl">
-                    {formatCurrency(activeEvent.ticketPrice)}
-                  </strong>
-                  <span className="ml-1.5 text-xs font-medium text-[var(--text-muted)]">
-                    per ticket
-                  </span>
-                </div>
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <PriceTag
+                  price={activeUnitPrice}
+                  originalPrice={changedPrice === null ? activeEvent.originalPrice : null}
+                  discountPercent={changedPrice === null ? activeEvent.discountPercent : null}
+                  suffix="per ticket"
+                  size="lg"
+                />
 
-                <span
-                  className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold tabular-nums"
-                  style={
-                    started
-                      ? {
-                          backgroundColor: 'var(--surface-subtle)',
-                          borderColor: 'var(--border-subtle)',
-                          color: 'var(--text-secondary)',
-                        }
-                      : soldOut
+                {activeEvent.urgency ? (
+                  <UrgencyBadge urgency={activeEvent.urgency} />
+                ) : (
+                  <span
+                    className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold tabular-nums"
+                    style={
+                      started
                         ? {
-                            backgroundColor: 'var(--danger-bg)',
-                            borderColor: 'var(--danger-border)',
-                            color: 'var(--danger-text)',
+                            backgroundColor: 'var(--surface-subtle)',
+                            borderColor: 'var(--border-subtle)',
+                            color: 'var(--text-secondary)',
                           }
-                        : lowSeats
+                        : soldOut
                           ? {
-                              backgroundColor: 'var(--warning-bg)',
-                              borderColor: 'var(--warning-border)',
-                              color: 'var(--warning-text)',
+                              backgroundColor: 'var(--danger-bg)',
+                              borderColor: 'var(--danger-border)',
+                              color: 'var(--danger-text)',
                             }
-                          : {
-                              backgroundColor: 'var(--success-bg)',
-                              borderColor: 'var(--success-border)',
-                              color: 'var(--success-text)',
-                            }
-                  }
-                >
-                  <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                  {started
-                    ? 'Event has started'
-                    : `${activeEvent.seatsAvailable} ${activeEvent.seatsAvailable === 1 ? 'seat' : 'seats'} left`}
-                </span>
+                          : lowSeats
+                            ? {
+                                backgroundColor: 'var(--warning-bg)',
+                                borderColor: 'var(--warning-border)',
+                                color: 'var(--warning-text)',
+                              }
+                            : {
+                                backgroundColor: 'var(--success-bg)',
+                                borderColor: 'var(--success-border)',
+                                color: 'var(--success-text)',
+                              }
+                    }
+                  >
+                    <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                    {started
+                      ? 'Event has started'
+                      : `${activeEvent.seatsAvailable} ${activeEvent.seatsAvailable === 1 ? 'seat' : 'seats'} left`}
+                  </span>
+                )}
               </div>
+
+              {changedPrice !== null && (
+                <div
+                  role="alert"
+                  className="space-y-2 rounded-xl border p-3 text-xs"
+                  style={{
+                    backgroundColor: 'var(--warning-bg)',
+                    borderColor: 'var(--warning-border)',
+                    color: 'var(--warning-text)',
+                  }}
+                >
+                  <p className="font-semibold">
+                    The price just changed to {formatCurrency(changedPrice)}
+                  </p>
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => void executeDetailBooking(changedPrice)}
+                    className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-[var(--color-cta)] px-3 py-2 font-bold text-white transition hover:bg-[var(--color-cta-hover)] disabled:opacity-60"
+                  >
+                    Continue at {formatCurrency(changedPrice)}
+                  </button>
+                </div>
+              )}
 
               {bookError && (
                 <div
@@ -605,11 +661,11 @@ export function EventDetailPage({
                     className="min-w-0 text-right lg:flex lg:items-center lg:justify-between lg:rounded-xl lg:border lg:border-[var(--border-subtle)] lg:bg-[var(--surface-canvas)] lg:px-3.5 lg:py-3 lg:text-sm"
                   >
                     <span className="block truncate text-xs text-[var(--text-secondary)] lg:text-sm">
-                      {formatCurrency(activeEvent.ticketPrice)} × {validTicketCount}{' '}
+                      {formatCurrency(activeUnitPrice)} × {validTicketCount}{' '}
                       {validTicketCount === 1 ? 'ticket' : 'tickets'}
                     </span>
                     <AnimatedPrice
-                      amount={validTicketCount * activeEvent.ticketPrice}
+                      amount={validTicketCount * activeUnitPrice}
                       className="font-display text-base font-extrabold text-[var(--text-primary)] lg:text-lg"
                     />
                   </div>

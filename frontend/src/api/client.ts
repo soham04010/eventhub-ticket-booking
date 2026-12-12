@@ -4,6 +4,7 @@ import {
   EventSortField,
   PaginationMeta,
   PerformerRole,
+  PriceHistoryEntry,
   SortOrder,
   User,
 } from '../types';
@@ -54,6 +55,10 @@ export function mapErrorCodeToFriendlyMessage(
       return typeof details?.available === 'number'
         ? `Not enough seats available — only ${details.available} seat(s) remain for this event.`
         : 'Not enough seats remain for the requested ticket count.';
+    case 'PRICE_CHANGED':
+      return typeof details?.currentPrice === 'number'
+        ? `Ticket price just changed to ₹${details.currentPrice.toFixed(2)}.`
+        : 'The ticket price has changed since you opened checkout.';
     case 'EVENT_ALREADY_STARTED':
       return 'This event has already started, so bookings and cancellations are closed.';
     case 'BOOKING_ALREADY_CANCELLED':
@@ -120,6 +125,7 @@ export interface EventFormPayload {
   category: string;
   dateTime: string;
   ticketPrice: number;
+  markAsDiscount?: boolean;
   seatsAvailable: number;
   description?: string | null;
   address?: string | null;
@@ -282,13 +288,23 @@ export const apiClient = {
     );
   },
 
-  bookTickets(token: string, eventId: string, tickets: number) {
+  bookTickets(token: string, eventId: string, tickets: number, expectedPrice?: number) {
     return requestJson<{ booking: BookingItem; event: EventItem }>(
       `/events/${eventId}/book`,
       {
         method: 'POST',
-        body: JSON.stringify({ tickets }),
+        body: JSON.stringify(
+          expectedPrice !== undefined ? { tickets, expectedPrice } : { tickets }
+        ),
       },
+      token
+    );
+  },
+
+  getPriceHistory(token: string, eventId: string) {
+    return requestJson<{ priceHistory: PriceHistoryEntry[] }>(
+      `/events/${encodeURIComponent(eventId)}/price-history`,
+      {},
       token
     );
   },

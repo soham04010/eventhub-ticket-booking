@@ -26,6 +26,30 @@ export interface EventPerformer {
   displayOrder?: number;
 }
 
+export type UrgencyLevel =
+  | 'sold_out'
+  | 'almost_gone'
+  | 'selling_fast'
+  | 'filling_up'
+  | 'none';
+
+export interface EventUrgency {
+  level: UrgencyLevel;
+  label: string | null;
+  seatsLeft: number;
+  soldPercent: number;
+  bookedLast24h: number;
+}
+
+export interface PriceHistoryEntry {
+  id: string;
+  eventId: string;
+  oldPrice: number;
+  newPrice: number;
+  changedAt: string;
+  changedBy: string | null;
+}
+
 export interface EventItem {
   id: string;
   eventCode: string;
@@ -34,7 +58,12 @@ export interface EventItem {
   category: string;
   dateTime: string;
   ticketPrice: number;
+  price?: number;
+  originalPrice?: number | null;
+  discountPercent?: number | null;
   seatsAvailable: number;
+  urgency?: EventUrgency;
+  startsInLabel?: string | null;
   description: string | null;
   address?: string | null;
   latitude?: number | null;
@@ -59,6 +88,7 @@ export interface BookingItem {
   userId: string;
   eventId: string;
   tickets: number;
+  unitPrice?: number;
   totalPrice: number;
   bookedAt: string;
   status: BookingStatus;

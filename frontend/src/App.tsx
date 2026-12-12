@@ -490,17 +490,49 @@ export function App() {
     [events, token, loadEventDetail]
   );
 
-  const handleBookTickets = async (eventId: string, tickets: number) => {
+  const handleBookTickets = async (
+    eventId: string,
+    tickets: number,
+    expectedPrice?: number
+  ) => {
     if (!token) {
       throw new Error('Authentication required');
     }
-    const result = await apiClient.bookTickets(token, eventId, tickets);
-    if (detailEventId === eventId) {
-      setDetailEvent(result.event);
+    const knownEvent =
+      (detailEvent?.id === eventId ? detailEvent : undefined) ??
+      events.find((e) => e.id === eventId);
+    const priceToExpect =
+      expectedPrice ?? knownEvent?.price ?? knownEvent?.ticketPrice;
+    try {
+      const result = await apiClient.bookTickets(token, eventId, tickets, priceToExpect);
+      if (detailEventId === eventId) {
+        setDetailEvent(result.event);
+      }
+      await refreshAllData();
+      showToast('success', `Successfully booked ${tickets} ticket(s)!`);
+      return result;
+    } catch (err) {
+      if (
+        err instanceof ApiError &&
+        err.code === 'PRICE_CHANGED' &&
+        typeof err.details?.currentPrice === 'number'
+      ) {
+        const nextPrice = err.details.currentPrice;
+        setEvents((prev) =>
+          prev.map((evt) =>
+            evt.id === eventId
+              ? { ...evt, ticketPrice: nextPrice, price: nextPrice }
+              : evt
+          )
+        );
+        if (detailEvent?.id === eventId) {
+          setDetailEvent((prev) =>
+            prev ? { ...prev, ticketPrice: nextPrice, price: nextPrice } : prev
+          );
+        }
+      }
+      throw err;
     }
-    await refreshAllData();
-    showToast('success', `Successfully booked ${tickets} ticket(s)!`);
-    return result;
   };
 
   const handleCancelBooking = async (bookingId: string) => {
@@ -753,6 +785,11 @@ export function App() {
               onDeleteEvent={handleDeleteEvent}
               onAddSeats={handleAddSeats}
               onCreateAdmin={handleCreateAdmin}
+              onFetchPriceHistory={async (id) => {
+                if (!token) return [];
+                const res = await apiClient.getPriceHistory(token, id);
+                return res.priceHistory;
+              }}
             />
           </div>
         )}

@@ -1,13 +1,15 @@
 import { Calendar, MapPin, Ticket, Users } from 'lucide-react';
 import { EventItem } from '../types';
 import {
-  formatCurrency,
   formatDateStub,
   formatDateTime,
   getCategoryBadgeClass,
   isEventStarted,
 } from '../utils/format';
 import { CategoryCoverArt } from './CategoryCoverArt';
+import { PriceTag } from './PriceTag';
+import { UrgencyBadge } from './UrgencyBadge';
+import { UrgencySignals } from './UrgencySignals';
 
 interface HorizontalEventCardProps {
   event: EventItem;
@@ -72,7 +74,9 @@ export function HorizontalEventCard({
             <span className="font-mono text-xs font-medium text-[var(--text-muted)]">
               {event.eventCode}
             </span>
-            {started ? (
+            {event.urgency ? (
+              <UrgencyBadge urgency={event.urgency} />
+            ) : started ? (
               <span
                 className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold"
                 style={{
@@ -169,18 +173,23 @@ export function HorizontalEventCard({
             </dd>
           </div>
         </dl>
+
+        <UrgencySignals
+          urgency={event.urgency}
+          startsInLabel={event.startsInLabel}
+          compact
+        />
       </div>
 
       {/* Right pricing + CTA column */}
       <div className="flex items-center justify-between gap-3 border-t border-[var(--border-subtle)] bg-[var(--surface-subtle)]/40 p-4 sm:w-48 sm:shrink-0 sm:flex-col sm:items-end sm:justify-center sm:border-t-0 sm:border-l sm:p-5">
-        <div className="text-left sm:text-right">
-          <strong className="block font-display text-xl font-extrabold tabular-nums text-[var(--text-primary)]">
-            {formatCurrency(event.ticketPrice)}
-          </strong>
-          <span className="block text-xs font-medium text-[var(--text-muted)]">
-            per ticket
-          </span>
-        </div>
+        <PriceTag
+          price={event.price ?? event.ticketPrice}
+          originalPrice={event.originalPrice}
+          discountPercent={event.discountPercent}
+          suffix="per ticket"
+          align="right"
+        />
 
         <div className="relative group/btn sm:w-full">
           <button

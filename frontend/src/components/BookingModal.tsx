@@ -1,14 +1,16 @@
 import { FormEvent, useRef, useState } from 'react';
 import { Minus, Plus, X } from 'lucide-react';
+import { ApiError } from '../api/client';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import { EventItem } from '../types';
-import { formatDateTime } from '../utils/format';
+import { formatCurrency, formatDateTime } from '../utils/format';
 import { AnimatedPrice } from './AnimatedPrice';
+import { PriceTag } from './PriceTag';
 
 interface BookingModalProps {
   event: EventItem;
   onClose: () => void;
-  onConfirm: (eventId: string, tickets: number) => Promise<unknown>;
+  onConfirm: (eventId: string, tickets: number, expectedPrice?: number) => Promise<unknown>;
 }
 
 export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {
@@ -18,6 +20,9 @@ export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {
   const [ticketsInput, setTicketsInput] = useState('1');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [changedPrice, setChangedPrice] = useState<number | null>(null);
+
+  const activePrice = changedPrice ?? event.price ?? event.ticketPrice;
 
   const parsedTickets = Number(ticketsInput);
   const validTicketCount =
@@ -30,6 +35,32 @@ export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {
     setError(null);
   };
 
+  const submitBooking = async (expectedPriceOverride?: number) => {
+    setError(null);
+    setSubmitting(true);
+    try {
+      if (expectedPriceOverride !== undefined) {
+        await onConfirm(event.id, parsedTickets, expectedPriceOverride);
+      } else {
+        await onConfirm(event.id, parsedTickets);
+      }
+      onClose();
+    } catch (err) {
+      if (
+        err instanceof ApiError &&
+        err.code === 'PRICE_CHANGED' &&
+        typeof err.details?.currentPrice === 'number'
+      ) {
+        setChangedPrice(err.details.currentPrice);
+        setError(null);
+      } else {
+        setError(err instanceof Error ? err.message : 'Unable to complete booking');
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!Number.isInteger(parsedTickets) || parsedTickets < 1) {
@@ -40,16 +71,7 @@ export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {
       setError(`Only ${event.seatsAvailable} seat(s) available.`);
       return;
     }
-    setError(null);
-    setSubmitting(true);
-    try {
-      await onConfirm(event.id, parsedTickets);
-      onClose();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to complete booking');
-    } finally {
-      setSubmitting(false);
-    }
+    await submitBooking(changedPrice ?? undefined);
   };
 
   return (
@@ -86,6 +108,30 @@ export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {
           </button>
         </div>
 
+        {changedPrice !== null && (
+          <div
+            role="alert"
+            className="mt-4 space-y-2 rounded-xl border p-3 text-sm"
+            style={{
+              backgroundColor: 'var(--warning-bg)',
+              borderColor: 'var(--warning-border)',
+              color: 'var(--warning-text)',
+            }}
+          >
+            <p className="font-semibold">
+              The price just changed to {formatCurrency(changedPrice)}
+            </p>
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => void submitBooking(changedPrice)}
+              className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-[var(--color-cta)] px-4 py-2 text-xs font-bold text-white transition hover:bg-[var(--color-cta-hover)] disabled:opacity-60"
+            >
+              Continue at {formatCurrency(changedPrice)}
+            </button>
+          </div>
+        )}
+
         {error && (
           <div
             role="alert"
@@ -101,6 +147,16 @@ export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {
         )}
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-5">
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3.5 py-2.5">
+            <PriceTag
+              price={activePrice}
+              originalPrice={changedPrice === null ? event.originalPrice : null}
+              discountPercent={changedPrice === null ? event.discountPercent : null}
+              suffix="per ticket"
+              size="sm"
+            />
+          </div>
+
           <div>
             <label
               htmlFor="booking-ticket-count"
@@ -150,7 +206,7 @@ export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {
           >
             <span className="text-sm font-medium text-[var(--text-secondary)]">Total Price</span>
             <AnimatedPrice
-              amount={validTicketCount * event.ticketPrice}
+              amount={validTicketCount * activePrice}
               className="font-display text-xl font-extrabold"
               style={{ color: 'var(--success-text)' }}
             />

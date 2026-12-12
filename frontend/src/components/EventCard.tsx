@@ -1,13 +1,15 @@
 import { Calendar, MapPin, Ticket, Users } from 'lucide-react';
 import { EventItem } from '../types';
 import {
-  formatCurrency,
   formatDateStub,
   formatDateTime,
   getCategoryBadgeClass,
   isEventStarted,
 } from '../utils/format';
 import { CategoryCoverArt } from './CategoryCoverArt';
+import { PriceTag } from './PriceTag';
+import { UrgencyBadge } from './UrgencyBadge';
+import { UrgencySignals } from './UrgencySignals';
 
 interface EventCardProps {
   event: EventItem;
@@ -68,7 +70,9 @@ export function EventCard({ event, onBookClick, onOpenEvent }: EventCardProps) {
 
         <div className="p-5 pb-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            {started ? (
+            {event.urgency ? (
+              <UrgencyBadge urgency={event.urgency} />
+            ) : started ? (
               <span
                 className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold"
                 style={{
@@ -164,18 +168,22 @@ export function EventCard({ event, onBookClick, onOpenEvent }: EventCardProps) {
               </dd>
             </div>
           </dl>
+
+          <UrgencySignals
+            urgency={event.urgency}
+            startsInLabel={event.startsInLabel}
+            compact
+          />
         </div>
       </div>
 
       <div className="mt-5 flex items-center justify-between gap-3 border-t border-[var(--border-subtle)] p-5 pt-4">
-        <div>
-          <strong className="block font-display text-xl font-extrabold tabular-nums text-[var(--text-primary)]">
-            {formatCurrency(event.ticketPrice)}
-          </strong>
-          <span className="block text-xs font-medium text-[var(--text-muted)]">
-            per ticket
-          </span>
-        </div>
+        <PriceTag
+          price={event.price ?? event.ticketPrice}
+          originalPrice={event.originalPrice}
+          discountPercent={event.discountPercent}
+          suffix="per ticket"
+        />
 
         <div className="relative group/btn">
           <button
