@@ -71,6 +71,59 @@ const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    id: '003_event_details_performers_and_location',
+    up: (db) => {
+      const cols = db.prepare('PRAGMA table_info(events)').all() as Array<{ name: string }>;
+      const existingCols = new Set(cols.map((c) => c.name));
+
+      if (!existingCols.has('address')) {
+        db.exec('ALTER TABLE events ADD COLUMN address TEXT');
+      }
+      if (!existingCols.has('latitude')) {
+        db.exec(
+          'ALTER TABLE events ADD COLUMN latitude REAL CHECK(latitude IS NULL OR (latitude >= -90 AND latitude <= 90))'
+        );
+      }
+      if (!existingCols.has('longitude')) {
+        db.exec(
+          'ALTER TABLE events ADD COLUMN longitude REAL CHECK(longitude IS NULL OR (longitude >= -180 AND longitude <= 180))'
+        );
+      }
+
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS event_performers (
+          id TEXT PRIMARY KEY,
+          event_id TEXT NOT NULL,
+          name TEXT NOT NULL CHECK(length(trim(name)) BETWEEN 1 AND 100),
+          role TEXT NOT NULL CHECK(role IN ('speaker', 'band', 'artist', 'performer', 'host', 'guest')),
+          display_order INTEGER NOT NULL DEFAULT 0,
+          FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_event_performers_event_order
+          ON event_performers(event_id, display_order);
+        CREATE INDEX IF NOT EXISTS idx_event_performers_name
+          ON event_performers(name COLLATE NOCASE);
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_event_performers_unique
+          ON event_performers(event_id, LOWER(TRIM(name)), role);
+
+        CREATE TRIGGER IF NOT EXISTS trg_events_coords_pair_insert
+        BEFORE INSERT ON events
+        WHEN (NEW.latitude IS NULL) != (NEW.longitude IS NULL)
+        BEGIN
+          SELECT RAISE(ABORT, 'CHECK constraint failed: latitude and longitude must be both provided or both null');
+        END;
+
+        CREATE TRIGGER IF NOT EXISTS trg_events_coords_pair_update
+        BEFORE UPDATE ON events
+        WHEN (NEW.latitude IS NULL) != (NEW.longitude IS NULL)
+        BEGIN
+          SELECT RAISE(ABORT, 'CHECK constraint failed: latitude and longitude must be both provided or both null');
+        END;
+      `);
+    },
+  },
 ];
 
 /**

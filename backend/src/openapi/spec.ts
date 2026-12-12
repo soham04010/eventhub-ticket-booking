@@ -15,15 +15,32 @@ const errorRef = { $ref: '#/components/schemas/ErrorEnvelope' };
 const OPERATION_METADATA: Record<string, OperationSpec> = {
   'GET /api/health': {
     tags: ['System'],
-    summary: 'Health check endpoint',
+    summary: 'Health check endpoint verifying SQLite database connectivity',
     responses: {
       '200': {
-        description: 'Service is healthy',
+        description: 'Service and database are healthy',
         content: {
           'application/json': {
             schema: {
               type: 'object',
-              properties: { status: { type: 'string', example: 'ok' } },
+              properties: {
+                status: { type: 'string', example: 'ok' },
+                database: { type: 'string', example: 'ok' },
+              },
+            },
+          },
+        },
+      },
+      '503': {
+        description: 'Database is unreachable',
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              properties: {
+                status: { type: 'string', example: 'error' },
+                database: { type: 'string', example: 'unreachable' },
+              },
             },
           },
         },
@@ -405,6 +422,29 @@ export function generateOpenApiSpec(app: Express): Record<string, unknown> {
             user: { $ref: '#/components/schemas/User' },
           },
         },
+        PerformerInput: {
+          type: 'object',
+          required: ['name', 'role'],
+          properties: {
+            name: { type: 'string', minLength: 1, maxLength: 100 },
+            role: {
+              type: 'string',
+              enum: ['speaker', 'band', 'artist', 'performer', 'host', 'guest'],
+            },
+          },
+        },
+        Performer: {
+          allOf: [
+            { $ref: '#/components/schemas/PerformerInput' },
+            {
+              type: 'object',
+              properties: {
+                id: { type: 'string' },
+                displayOrder: { type: 'integer', minimum: 0 },
+              },
+            },
+          ],
+        },
         EventInput: {
           type: 'object',
           required: ['eventCode', 'name', 'venue', 'category', 'dateTime', 'ticketPrice', 'seatsAvailable'],
@@ -416,7 +456,15 @@ export function generateOpenApiSpec(app: Express): Record<string, unknown> {
             dateTime: { type: 'string', format: 'date-time' },
             ticketPrice: { type: 'number', minimum: 0 },
             seatsAvailable: { type: 'integer', minimum: 0 },
-            description: { type: 'string', nullable: true },
+            description: { type: 'string', maxLength: 2000, nullable: true },
+            address: { type: 'string', maxLength: 500, nullable: true },
+            latitude: { type: 'number', minimum: -90, maximum: 90, nullable: true },
+            longitude: { type: 'number', minimum: -180, maximum: 180, nullable: true },
+            performers: {
+              type: 'array',
+              maxItems: 20,
+              items: { $ref: '#/components/schemas/PerformerInput' },
+            },
           },
         },
         Event: {
@@ -426,6 +474,10 @@ export function generateOpenApiSpec(app: Express): Record<string, unknown> {
               type: 'object',
               properties: {
                 id: { type: 'string' },
+                performers: {
+                  type: 'array',
+                  items: { $ref: '#/components/schemas/Performer' },
+                },
                 createdAt: { type: 'string', format: 'date-time' },
                 updatedAt: { type: 'string', format: 'date-time' },
               },

@@ -50,7 +50,7 @@ export interface IEventRepository {
     queryOpts?: EventQueryOptions
   ): PaginatedEventsResult;
   create(event: EventEntity): EventEntity;
-  update(event: EventEntity): EventEntity;
+  update(event: EventEntity, opts?: { replacePerformers?: boolean }): EventEntity;
   delete(id: string): boolean;
 }
 

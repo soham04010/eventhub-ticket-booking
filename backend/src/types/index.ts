@@ -19,6 +19,24 @@ export interface AuthPayload {
   role: UserRole;
 }
 
+export const PERFORMER_ROLES = [
+  'speaker',
+  'band',
+  'artist',
+  'performer',
+  'host',
+  'guest',
+] as const;
+
+export type PerformerRole = (typeof PERFORMER_ROLES)[number];
+
+export interface EventPerformerEntity {
+  id: string;
+  name: string;
+  role: PerformerRole;
+  displayOrder: number;
+}
+
 export interface EventEntity {
   id: string;
   eventCode: string;
@@ -29,6 +47,10 @@ export interface EventEntity {
   ticketPrice: number;
   seatsAvailable: number;
   description: string | null;
+  address: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  performers: EventPerformerEntity[];
   createdAt: string;
   updatedAt: string;
 }

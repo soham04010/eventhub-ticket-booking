@@ -57,7 +57,12 @@ export function createApp(options: AppOptions): Express {
   app.use(express.json());
 
   app.get('/api/health', (_req, res) => {
-    res.status(200).json({ status: 'ok' });
+    try {
+      options.db.prepare('SELECT 1 AS ok').get();
+      res.status(200).json({ status: 'ok', database: 'ok' });
+    } catch {
+      res.status(503).json({ status: 'error', database: 'unreachable' });
+    }
   });
 
   const {

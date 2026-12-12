@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { ConflictError, NotFoundError } from '../errors/AppError';
+import { BadRequestError, ConflictError, NotFoundError } from '../errors/AppError';
 import { Clock, IEventRepository } from '../ports';
 import { EventEntity, PaginatedEventsResult } from '../types';
 import {
@@ -86,6 +86,12 @@ export class EventService {
     return this.eventRepo.create({
       id: crypto.randomUUID(),
       ...dto,
+      performers: dto.performers.map((p) => ({
+        id: crypto.randomUUID(),
+        name: p.name,
+        role: p.role,
+        displayOrder: p.displayOrder,
+      })),
       createdAt: now,
       updatedAt: now,
     });
@@ -107,14 +113,40 @@ export class EventService {
       }
     }
 
+    const replacePerformers = dto.performers !== undefined;
+    const nextPerformers = replacePerformers
+      ? dto.performers!.map((p) => ({
+          id: crypto.randomUUID(),
+          name: p.name,
+          role: p.role,
+          displayOrder: p.displayOrder,
+        }))
+      : existing.performers;
+
+    const nextLatitude =
+      dto.latitude !== undefined ? dto.latitude : existing.latitude;
+    const nextLongitude =
+      dto.longitude !== undefined ? dto.longitude : existing.longitude;
+
+    if ((nextLatitude === null) !== (nextLongitude === null)) {
+      throw new BadRequestError(
+        'Both latitude and longitude must be provided together or both omitted',
+        'VALIDATION_ERROR',
+        { field: nextLatitude === null ? 'latitude' : 'longitude' }
+      );
+    }
+
     const updated: EventEntity = {
       ...existing,
       ...dto,
+      latitude: nextLatitude,
+      longitude: nextLongitude,
+      performers: nextPerformers,
       eventCode: nextEventCode,
       updatedAt: this.clock().toISOString(),
     };
 
-    return this.eventRepo.update(updated);
+    return this.eventRepo.update(updated, { replacePerformers });
   }
 
   public deleteEvent(id: string): void {

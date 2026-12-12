@@ -1,5 +1,10 @@
 import { BadRequestError } from '../errors/AppError';
-import { EventSortField, SortOrder } from '../types';
+import {
+  EventSortField,
+  PERFORMER_ROLES,
+  PerformerRole,
+  SortOrder,
+} from '../types';
 import {
   requireIsoDateTime,
   requireNonEmptyString,
@@ -27,6 +32,18 @@ export interface LoginDto {
   password: string;
 }
 
+const ALLOWED_PERFORMER_ROLES: ReadonlySet<string> = new Set(PERFORMER_ROLES);
+const MAX_DESCRIPTION_LENGTH = 2000;
+const MAX_ADDRESS_LENGTH = 500;
+const MAX_PERFORMER_NAME_LENGTH = 100;
+const MAX_PERFORMERS_PER_EVENT = 20;
+
+export interface PerformerInputDto {
+  name: string;
+  role: PerformerRole;
+  displayOrder: number;
+}
+
 export interface CreateEventDto {
   eventCode: string;
   name: string;
@@ -36,6 +53,10 @@ export interface CreateEventDto {
   ticketPrice: number;
   seatsAvailable: number;
   description: string | null;
+  address: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  performers: PerformerInputDto[];
 }
 
 export type UpdateEventDto = Partial<CreateEventDto>;
@@ -98,12 +119,159 @@ export function parseLoginInput(input: Record<string, unknown>): LoginDto {
 }
 
 export function normalizeDescription(value: unknown): string | null {
-  return typeof value === 'string' && value.trim() ? value.trim() : null;
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string') {
+    throw new BadRequestError('Description must be text', 'VALIDATION_ERROR', {
+      field: 'description',
+    });
+  }
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (trimmed.length > MAX_DESCRIPTION_LENGTH) {
+    throw new BadRequestError(
+      `Description must be at most ${MAX_DESCRIPTION_LENGTH} characters`,
+      'VALIDATION_ERROR',
+      { field: 'description' }
+    );
+  }
+  return trimmed;
+}
+
+export function normalizeAddress(value: unknown): string | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string') {
+    throw new BadRequestError('Address must be text', 'VALIDATION_ERROR', {
+      field: 'address',
+    });
+  }
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (trimmed.length > MAX_ADDRESS_LENGTH) {
+    throw new BadRequestError(
+      `Address must be at most ${MAX_ADDRESS_LENGTH} characters`,
+      'VALIDATION_ERROR',
+      { field: 'address' }
+    );
+  }
+  return trimmed;
+}
+
+export function parseCoordinateValue(
+  raw: unknown,
+  field: 'latitude' | 'longitude',
+  min: number,
+  max: number
+): number | null {
+  if (raw === undefined || raw === null || raw === '') return null;
+  if (typeof raw === 'boolean') {
+    throw new BadRequestError(`${field} must be a valid number`, 'VALIDATION_ERROR', {
+      field,
+    });
+  }
+  const num = typeof raw === 'number' ? raw : Number(String(raw).trim());
+  if (!Number.isFinite(num) || num < min || num > max) {
+    throw new BadRequestError(
+      `${field} must be a finite number between ${min} and ${max}`,
+      'VALIDATION_ERROR',
+      { field }
+    );
+  }
+  return num;
+}
+
+export function normalizeCoordinates(
+  rawLat: unknown,
+  rawLng: unknown
+): { latitude: number | null; longitude: number | null } {
+  const latitude = parseCoordinateValue(rawLat, 'latitude', -90, 90);
+  const longitude = parseCoordinateValue(rawLng, 'longitude', -180, 180);
+
+  if ((latitude === null) !== (longitude === null)) {
+    throw new BadRequestError(
+      'Both latitude and longitude must be provided together or both omitted',
+      'VALIDATION_ERROR',
+      { field: latitude === null ? 'latitude' : 'longitude' }
+    );
+  }
+
+  return { latitude, longitude };
+}
+
+export function parsePerformersInput(raw: unknown): PerformerInputDto[] {
+  if (!Array.isArray(raw)) {
+    throw new BadRequestError('Performers must be a list', 'VALIDATION_ERROR', {
+      field: 'performers',
+    });
+  }
+  if (raw.length > MAX_PERFORMERS_PER_EVENT) {
+    throw new BadRequestError(
+      `An event can have at most ${MAX_PERFORMERS_PER_EVENT} performers`,
+      'VALIDATION_ERROR',
+      { field: 'performers' }
+    );
+  }
+
+  const seenKeys = new Set<string>();
+  const normalized: PerformerInputDto[] = [];
+
+  for (let idx = 0; idx < raw.length; idx++) {
+    const item = raw[idx];
+    if (!item || typeof item !== 'object') {
+      throw new BadRequestError('Each performer entry must be an object', 'VALIDATION_ERROR', {
+        field: 'performers',
+      });
+    }
+    const record = item as Record<string, unknown>;
+    const name =
+      typeof record.name === 'string' ? record.name.trim() : '';
+    if (!name) {
+      throw new BadRequestError('Performer name is required', 'VALIDATION_ERROR', {
+        field: 'performers',
+      });
+    }
+    if (name.length > MAX_PERFORMER_NAME_LENGTH) {
+      throw new BadRequestError(
+        `Performer name must be at most ${MAX_PERFORMER_NAME_LENGTH} characters`,
+        'VALIDATION_ERROR',
+        { field: 'performers' }
+      );
+    }
+
+    const roleRaw =
+      typeof record.role === 'string' ? record.role.trim().toLowerCase() : '';
+    if (!ALLOWED_PERFORMER_ROLES.has(roleRaw)) {
+      throw new BadRequestError(
+        `Performer role must be one of: ${PERFORMER_ROLES.join(', ')}`,
+        'VALIDATION_ERROR',
+        { field: 'performers' }
+      );
+    }
+
+    const dedupeKey = `${name.toLowerCase()}::${roleRaw}`;
+    if (seenKeys.has(dedupeKey)) {
+      throw new BadRequestError(
+        `Duplicate performer "${name}" with role "${roleRaw}" in event`,
+        'VALIDATION_ERROR',
+        { field: 'performers' }
+      );
+    }
+    seenKeys.add(dedupeKey);
+
+    normalized.push({
+      name,
+      role: roleRaw as PerformerRole,
+      displayOrder: idx,
+    });
+  }
+
+  return normalized;
 }
 
 export function parseCreateEventInput(
   input: Record<string, unknown>
 ): CreateEventDto {
+  const coords = normalizeCoordinates(input.latitude, input.longitude);
+
   return {
     eventCode: requireNonEmptyString(input.eventCode, 'Event code'),
     name: requireNonEmptyString(input.name, 'Event name'),
@@ -113,6 +281,11 @@ export function parseCreateEventInput(
     ticketPrice: requireNonNegativeNumber(input.ticketPrice, 'Ticket price'),
     seatsAvailable: requireWholeNumber(input.seatsAvailable, 'Seats available', 0),
     description: normalizeDescription(input.description),
+    address: normalizeAddress(input.address),
+    latitude: coords.latitude,
+    longitude: coords.longitude,
+    performers:
+      input.performers !== undefined ? parsePerformersInput(input.performers) : [],
   };
 }
 
@@ -148,6 +321,18 @@ export function parseUpdateEventInput(
   }
   if (input.description !== undefined) {
     dto.description = normalizeDescription(input.description);
+  }
+  if (input.address !== undefined) {
+    dto.address = normalizeAddress(input.address);
+  }
+  if (input.latitude !== undefined) {
+    dto.latitude = parseCoordinateValue(input.latitude, 'latitude', -90, 90);
+  }
+  if (input.longitude !== undefined) {
+    dto.longitude = parseCoordinateValue(input.longitude, 'longitude', -180, 180);
+  }
+  if (input.performers !== undefined) {
+    dto.performers = parsePerformersInput(input.performers);
   }
 
   return dto;

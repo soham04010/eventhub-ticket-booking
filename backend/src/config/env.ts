@@ -18,11 +18,19 @@ export interface EnvConfig {
 }
 
 export function getEnvConfig(): EnvConfig {
+  const isProd = process.env.NODE_ENV === 'production';
+  const envJwtSecret = process.env.JWT_SECRET?.trim();
+
+  if (isProd && !envJwtSecret) {
+    throw new Error('JWT_SECRET environment variable is required in production');
+  }
+
   return {
     port: Number(process.env.PORT) || 4000,
-    jwtSecret: process.env.JWT_SECRET || 'dev-secret-change-in-production',
+    jwtSecret: envJwtSecret || 'dev-secret-change-in-production',
     databasePath:
-      process.env.DATABASE_PATH ||
+      process.env.DB_PATH?.trim() ||
+      process.env.DATABASE_PATH?.trim() ||
       path.resolve(process.cwd(), 'data', 'event_booking.db'),
     corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',
     authRateLimitWindowMs:
